@@ -416,6 +416,10 @@ This applies to every refactoring that checks for code using a module-level name
   Its metaclass is not known either: one with a `__prepare__` that answers the name of the marker could give the method another decorator.
 - Code outside the workspace that reads the attribute that `typing.override` sets on a method is not seen, nor code that copies or lists all attributes of a function.
 - Code that lists the names of a module, or looks for a name that it computes, can find the import of the marker.
+  Code that lists the loaded modules, such as `len(sys.modules)`, sees what the import loads.
+- For a project that declares no version of Python, the version that is checked decides whether `typing` has the marker.
+  Classifiers such as `Programming Language :: Python :: 3.8`, `.python-version`, and the environments of tox are not read, and neither is a marker in another file that only a computed import or a package of a third party gives.
+- A file with the name of a module that `typing` or `typing_extensions` loads, such as `types.py`, counts only where it is certainly first on the import path: at the root, in `src`, next to a script that runs the file, or in a directory that code names exactly.
 - A method under an `if` in the body of a class gets a marker only with the cursor on it, and not with the cursor on the class.
 - `typing_extensions` counts only where `[project]` in `pyproject.toml` lists it in `dependencies`, and not from Poetry's table, `setup.cfg`, `setup.py` or a file of requirements.
   Before Python 3.11, the tool does not read that list, so it never adds that import.

@@ -20,6 +20,8 @@ Read the specification's `README.md`, `correctness-and-refusal-principles.md`, a
 - [ ] `__init__.py`: export the request like the others.
 - [ ] `explanations.py`: every new refusal or warning code, with its meaning and next steps, and the same row in `refusal-codes.md`; every new warning code also in `warning_kinds.py`.
 
+A refactoring that adds an import statement asks what that loads and where it is found: `MarkerImport` in `override_marker_import.py` shows the checks, for a file of the workspace that hides a module that the import loads, code that asks what is loaded, `__path__`, and a file that runs as a script.
+
 A request whose location is not `position`, or `start` and `end`, plus `additional_occurrences`, needs a change in `batch.py`.
 
 ## Tests
@@ -58,6 +60,8 @@ For a quick check while working, run the test files you touched with `python -m 
 
 - Problem: batch mode accepted only two of the refactorings, because nothing said that a new one had to be added to it.
 - Tried: adding this checklist and a test that batch accepts every command-line refactoring.
+- Problem: the adversarial pass on Add Override Marker of 2026-12-30 broke it 7 times through the import that it adds, and found two older refactorings that add an import with the same gap.
+- Tried: the paragraph above about refactorings that add an import.
 - Result: refactorings were still added in several hand-written lists (command line, batch, test cases), and six went unfuzzed.
 - Tried: one descriptor per refactoring module, listed once in `refactorings.py`, which the command line, batch mode, the tests, and a FuzzTesting test read.
 - Result: not yet known.
