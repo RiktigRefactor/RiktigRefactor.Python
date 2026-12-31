@@ -1882,6 +1882,17 @@ class Extraction:
     def check_parameters_capture_nothing(self, parameters: list[Symbol]) -> None:
         """A function in a class body skips the class's variables: with one as a parameter, it would find that."""
         parameter_of_name = {symbol.name: symbol for symbol in parameters}
+        for symbol in parameters:
+            if (
+                self.scope.kind is ScopeKind.CLASS
+                and symbol.scope != self.scope.path
+                and symbol.name in self.scope.bound_names
+            ):
+                raise self.refuse(
+                    Codes.PARAMETER_WOULD_CAPTURE,
+                    f"{symbol.name} is a variable of an enclosing function here, but the call, which is in the body of "
+                    "the class, would pass the variable of the class.",
+                )
         for occurrence in self.index.within(self.start, self.end):
             symbol = occurrence.symbol
             captor = parameter_of_name.get(symbol.name)
