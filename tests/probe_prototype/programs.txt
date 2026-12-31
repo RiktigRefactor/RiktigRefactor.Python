@@ -1,0 +1,445 @@
+### compression-param | rename --at 2:7 --new-name renamed
+import compression
+def f(value): return value
+compression.register(f)
+print(f(1))
+### compression-param-star | rename --at 2:7 --new-name renamed
+from compression import *
+def f(value): return value
+print(f(1))
+### compression-base | rename --at 3:9 --new-name renamed
+import compression
+class A(compression.Base):
+    def value(self): return 1
+print(A().value())
+### compression-object | rename --at 3:9 --new-name renamed
+import compression
+class A:
+    def value(self): return 1
+a = A()
+compression.register(a)
+print(a.value())
+### compression-attr | rename --at 3:28 --new-name renamed
+import compression
+class A:
+    def __init__(self): self.value = 1
+    def get(self): return self.value
+compression.register(A())
+### compression-deco | rename --at 3:5 --new-name renamed
+import compression
+@compression.register
+def value(): return 1
+print(value())
+### compression-func | rename --at 2:5 --new-name renamed
+import compression
+def value(): return 1
+compression.register("value")
+print(value())
+### compression-inline | inline-function --at 2:5
+import compression
+def value(): return 1
+compression.run()
+print(value())
+### compression-reorder | reorder-parameters --at 2:5 --new-order b,a
+import compression
+def value(a, b): return a
+compression.run(value)
+print(value(1, 2))
+### compression-extract | extract-variable --range 4:12-4:17 --new-name x
+import compression
+def value(a, b):
+    compression.run(a)
+    return a + b
+print(value(1, 2))
+### compression-annot | add-type-annotation --at 2:11 --type int
+import compression
+def value(a): return a
+compression.run(value)
+print(value(1))
+### compression-annot-attr | add-type-annotation --at 3:7 --type "compression.Thing"
+import compression
+print(compression)
+def f(a): return a
+print(f(1))
+### compression-movestatic | make-method-static --at 3:9
+import compression
+class A(compression.Base):
+    def value(self): return 1
+print(A().value())
+### compression-global-set | extract-constant --range 3:12-3:13 --new-name ONE
+import compression
+def value():
+    return 1
+compression.run()
+print(value())
+### compression-fmt | rename --at 4:28 --new-name renamed
+import compression
+F = compression.FORMAT
+class A:
+    def __init__(self): self.value = 1
+print(F.format(A()))
+### compression-gmove | move-to-module --at 1:5 --to compression.py
+def value(): return 1
+print(value())
+### compression-try | remove-unused-import --at 2:12
+try:
+    import compression
+except ImportError:
+    pass
+print(1)
+### tomllib-param | rename --at 2:7 --new-name renamed
+import tomllib
+def f(value): return value
+tomllib.register(f)
+print(f(1))
+### tomllib-param-star | rename --at 2:7 --new-name renamed
+from tomllib import *
+def f(value): return value
+print(f(1))
+### tomllib-base | rename --at 3:9 --new-name renamed
+import tomllib
+class A(tomllib.Base):
+    def value(self): return 1
+print(A().value())
+### tomllib-object | rename --at 3:9 --new-name renamed
+import tomllib
+class A:
+    def value(self): return 1
+a = A()
+tomllib.register(a)
+print(a.value())
+### tomllib-attr | rename --at 3:28 --new-name renamed
+import tomllib
+class A:
+    def __init__(self): self.value = 1
+    def get(self): return self.value
+tomllib.register(A())
+### tomllib-deco | rename --at 3:5 --new-name renamed
+import tomllib
+@tomllib.register
+def value(): return 1
+print(value())
+### tomllib-func | rename --at 2:5 --new-name renamed
+import tomllib
+def value(): return 1
+tomllib.register("value")
+print(value())
+### tomllib-inline | inline-function --at 2:5
+import tomllib
+def value(): return 1
+tomllib.run()
+print(value())
+### tomllib-reorder | reorder-parameters --at 2:5 --new-order b,a
+import tomllib
+def value(a, b): return a
+tomllib.run(value)
+print(value(1, 2))
+### tomllib-extract | extract-variable --range 4:12-4:17 --new-name x
+import tomllib
+def value(a, b):
+    tomllib.run(a)
+    return a + b
+print(value(1, 2))
+### tomllib-annot | add-type-annotation --at 2:11 --type int
+import tomllib
+def value(a): return a
+tomllib.run(value)
+print(value(1))
+### tomllib-annot-attr | add-type-annotation --at 3:7 --type "tomllib.Thing"
+import tomllib
+print(tomllib)
+def f(a): return a
+print(f(1))
+### tomllib-movestatic | make-method-static --at 3:9
+import tomllib
+class A(tomllib.Base):
+    def value(self): return 1
+print(A().value())
+### tomllib-global-set | extract-constant --range 3:12-3:13 --new-name ONE
+import tomllib
+def value():
+    return 1
+tomllib.run()
+print(value())
+### tomllib-fmt | rename --at 4:28 --new-name renamed
+import tomllib
+F = tomllib.FORMAT
+class A:
+    def __init__(self): self.value = 1
+print(F.format(A()))
+### tomllib-gmove | move-to-module --at 1:5 --to tomllib.py
+def value(): return 1
+print(value())
+### tomllib-try | remove-unused-import --at 2:12
+try:
+    import tomllib
+except ImportError:
+    pass
+print(1)
+### asyncore-param | rename --at 2:7 --new-name renamed
+import asyncore
+def f(value): return value
+asyncore.register(f)
+print(f(1))
+### asyncore-param-star | rename --at 2:7 --new-name renamed
+from asyncore import *
+def f(value): return value
+print(f(1))
+### asyncore-base | rename --at 3:9 --new-name renamed
+import asyncore
+class A(asyncore.Base):
+    def value(self): return 1
+print(A().value())
+### asyncore-object | rename --at 3:9 --new-name renamed
+import asyncore
+class A:
+    def value(self): return 1
+a = A()
+asyncore.register(a)
+print(a.value())
+### asyncore-attr | rename --at 3:28 --new-name renamed
+import asyncore
+class A:
+    def __init__(self): self.value = 1
+    def get(self): return self.value
+asyncore.register(A())
+### asyncore-deco | rename --at 3:5 --new-name renamed
+import asyncore
+@asyncore.register
+def value(): return 1
+print(value())
+### asyncore-func | rename --at 2:5 --new-name renamed
+import asyncore
+def value(): return 1
+asyncore.register("value")
+print(value())
+### asyncore-inline | inline-function --at 2:5
+import asyncore
+def value(): return 1
+asyncore.run()
+print(value())
+### asyncore-reorder | reorder-parameters --at 2:5 --new-order b,a
+import asyncore
+def value(a, b): return a
+asyncore.run(value)
+print(value(1, 2))
+### asyncore-extract | extract-variable --range 4:12-4:17 --new-name x
+import asyncore
+def value(a, b):
+    asyncore.run(a)
+    return a + b
+print(value(1, 2))
+### asyncore-annot | add-type-annotation --at 2:11 --type int
+import asyncore
+def value(a): return a
+asyncore.run(value)
+print(value(1))
+### asyncore-annot-attr | add-type-annotation --at 3:7 --type "asyncore.Thing"
+import asyncore
+print(asyncore)
+def f(a): return a
+print(f(1))
+### asyncore-movestatic | make-method-static --at 3:9
+import asyncore
+class A(asyncore.Base):
+    def value(self): return 1
+print(A().value())
+### asyncore-global-set | extract-constant --range 3:12-3:13 --new-name ONE
+import asyncore
+def value():
+    return 1
+asyncore.run()
+print(value())
+### asyncore-fmt | rename --at 4:28 --new-name renamed
+import asyncore
+F = asyncore.FORMAT
+class A:
+    def __init__(self): self.value = 1
+print(F.format(A()))
+### asyncore-gmove | move-to-module --at 1:5 --to asyncore.py
+def value(): return 1
+print(value())
+### asyncore-try | remove-unused-import --at 2:12
+try:
+    import asyncore
+except ImportError:
+    pass
+print(1)
+### distutils-param | rename --at 2:7 --new-name renamed
+import distutils
+def f(value): return value
+distutils.register(f)
+print(f(1))
+### distutils-param-star | rename --at 2:7 --new-name renamed
+from distutils import *
+def f(value): return value
+print(f(1))
+### distutils-base | rename --at 3:9 --new-name renamed
+import distutils
+class A(distutils.Base):
+    def value(self): return 1
+print(A().value())
+### distutils-object | rename --at 3:9 --new-name renamed
+import distutils
+class A:
+    def value(self): return 1
+a = A()
+distutils.register(a)
+print(a.value())
+### distutils-attr | rename --at 3:28 --new-name renamed
+import distutils
+class A:
+    def __init__(self): self.value = 1
+    def get(self): return self.value
+distutils.register(A())
+### distutils-deco | rename --at 3:5 --new-name renamed
+import distutils
+@distutils.register
+def value(): return 1
+print(value())
+### distutils-func | rename --at 2:5 --new-name renamed
+import distutils
+def value(): return 1
+distutils.register("value")
+print(value())
+### distutils-inline | inline-function --at 2:5
+import distutils
+def value(): return 1
+distutils.run()
+print(value())
+### distutils-reorder | reorder-parameters --at 2:5 --new-order b,a
+import distutils
+def value(a, b): return a
+distutils.run(value)
+print(value(1, 2))
+### distutils-extract | extract-variable --range 4:12-4:17 --new-name x
+import distutils
+def value(a, b):
+    distutils.run(a)
+    return a + b
+print(value(1, 2))
+### distutils-annot | add-type-annotation --at 2:11 --type int
+import distutils
+def value(a): return a
+distutils.run(value)
+print(value(1))
+### distutils-annot-attr | add-type-annotation --at 3:7 --type "distutils.Thing"
+import distutils
+print(distutils)
+def f(a): return a
+print(f(1))
+### distutils-movestatic | make-method-static --at 3:9
+import distutils
+class A(distutils.Base):
+    def value(self): return 1
+print(A().value())
+### distutils-global-set | extract-constant --range 3:12-3:13 --new-name ONE
+import distutils
+def value():
+    return 1
+distutils.run()
+print(value())
+### distutils-fmt | rename --at 4:28 --new-name renamed
+import distutils
+F = distutils.FORMAT
+class A:
+    def __init__(self): self.value = 1
+print(F.format(A()))
+### distutils-gmove | move-to-module --at 1:5 --to distutils.py
+def value(): return 1
+print(value())
+### distutils-try | remove-unused-import --at 2:12
+try:
+    import distutils
+except ImportError:
+    pass
+print(1)
+### annotationlib-param | rename --at 2:7 --new-name renamed
+import annotationlib
+def f(value): return value
+annotationlib.register(f)
+print(f(1))
+### annotationlib-param-star | rename --at 2:7 --new-name renamed
+from annotationlib import *
+def f(value): return value
+print(f(1))
+### annotationlib-base | rename --at 3:9 --new-name renamed
+import annotationlib
+class A(annotationlib.Base):
+    def value(self): return 1
+print(A().value())
+### annotationlib-object | rename --at 3:9 --new-name renamed
+import annotationlib
+class A:
+    def value(self): return 1
+a = A()
+annotationlib.register(a)
+print(a.value())
+### annotationlib-attr | rename --at 3:28 --new-name renamed
+import annotationlib
+class A:
+    def __init__(self): self.value = 1
+    def get(self): return self.value
+annotationlib.register(A())
+### annotationlib-deco | rename --at 3:5 --new-name renamed
+import annotationlib
+@annotationlib.register
+def value(): return 1
+print(value())
+### annotationlib-func | rename --at 2:5 --new-name renamed
+import annotationlib
+def value(): return 1
+annotationlib.register("value")
+print(value())
+### annotationlib-inline | inline-function --at 2:5
+import annotationlib
+def value(): return 1
+annotationlib.run()
+print(value())
+### annotationlib-reorder | reorder-parameters --at 2:5 --new-order b,a
+import annotationlib
+def value(a, b): return a
+annotationlib.run(value)
+print(value(1, 2))
+### annotationlib-extract | extract-variable --range 4:12-4:17 --new-name x
+import annotationlib
+def value(a, b):
+    annotationlib.run(a)
+    return a + b
+print(value(1, 2))
+### annotationlib-annot | add-type-annotation --at 2:11 --type int
+import annotationlib
+def value(a): return a
+annotationlib.run(value)
+print(value(1))
+### annotationlib-annot-attr | add-type-annotation --at 3:7 --type "annotationlib.Thing"
+import annotationlib
+print(annotationlib)
+def f(a): return a
+print(f(1))
+### annotationlib-movestatic | make-method-static --at 3:9
+import annotationlib
+class A(annotationlib.Base):
+    def value(self): return 1
+print(A().value())
+### annotationlib-global-set | extract-constant --range 3:12-3:13 --new-name ONE
+import annotationlib
+def value():
+    return 1
+annotationlib.run()
+print(value())
+### annotationlib-fmt | rename --at 4:28 --new-name renamed
+import annotationlib
+F = annotationlib.FORMAT
+class A:
+    def __init__(self): self.value = 1
+print(F.format(A()))
+### annotationlib-gmove | move-to-module --at 1:5 --to annotationlib.py
+def value(): return 1
+print(value())
+### annotationlib-try | remove-unused-import --at 2:12
+try:
+    import annotationlib
+except ImportError:
+    pass
+print(1)
