@@ -1501,7 +1501,9 @@ class Extraction:
                 or self.is_carried_by_a_loop(symbol)
                 or symbol in self.kept
             )
-            if not is_used_again and not (
+            # A read of a module variable before the selection assigns it finds a builtin, or raises a NameError.
+            falls_through = module_global and occurrence.role in READ_ROLES
+            if not (is_used_again or falls_through) and not (
                 (is_attribute or owner_path != scope_path)
                 and occurrence.role in WRITE_ROLES
             ):
