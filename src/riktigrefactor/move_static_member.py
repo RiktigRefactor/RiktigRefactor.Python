@@ -15,6 +15,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 from riktigrefactor import newer_syntax, syntax_trees
+from riktigrefactor.callers_module import call_that_asks_which_module_calls
 from riktigrefactor.class_namespaces import (
     lookup_in_a_class_that_may_not_be_plain,
     origin_of_expression,
@@ -1011,6 +1012,16 @@ class _Move:
     def _check_member_needs_nothing_from_its_module(self) -> None:
         if isinstance(self.member, ast.Assign):
             return
+        asking = call_that_asks_which_module_calls(
+            self.context, self.source, ast.walk(self.member)
+        )
+        if asking is not None:
+            raise self.refuse(
+                MoveStaticMemberCodes.MEMBER_NOT_MOVABLE,
+                f"{self.name} calls {asking[0]}, which asks which module calls it, as for the module of a class that it "
+                "makes, by which pickle finds the class.",
+                self.source.location_of_node(asking[1]),
+            )
         start, end = (
             self.source.start_offset(self.member),
             self.source.end_offset(self.member),
