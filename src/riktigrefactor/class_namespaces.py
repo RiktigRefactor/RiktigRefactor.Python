@@ -69,12 +69,13 @@ def lookup_in_a_class_that_may_not_be_plain(
 def has_plain_namespace(
     context: AnalyzedWorkspace, file: SourceFile, class_node: ast.ClassDef
 ) -> bool:
-    if _sets_prepare_from_outside(context):
+    if sets_prepare_from_outside(context):
         return False
     return _has_plain_namespace(context, file, class_node, set())
 
 
-def _sets_prepare_from_outside(context: AnalyzedWorkspace) -> bool:
+def sets_prepare_from_outside(context: AnalyzedWorkspace) -> bool:
+    """`Meta.__prepare__ = ...`, or the name in a string, as for `setattr`."""
     return any(
         (isinstance(node, ast.Constant) and node.value == "__prepare__")
         or (
