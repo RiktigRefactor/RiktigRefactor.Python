@@ -12,6 +12,7 @@ _WORDS_OF_NAMESPACES = ("globals", "vars", "locals", "__dict__", "setattr", "del
 _FUNCTIONS_THAT_SET_OR_DELETE = {"setattr", "delattr"}
 _FUNCTIONS_THAT_SET_A_NAME = {
     "setattr", "delattr", "__setattr__", "__delattr__", "object", "multiple", "setitem", "delitem", "update", "setdefault", "pop",
+    "dict",  # `mock.patch.dict(namespace, x=...)` and `namespace |= dict(x=...)`
 }  # fmt: skip
 _METHODS_THAT_ONLY_READ_A_DICT = {
     "get",
@@ -37,7 +38,9 @@ _BUILTINS_THAT_ONLY_READ_A_DICT = {
 
 
 def names_that_code_sets_by_name(files: Iterable[SourceFile]) -> set[str]:
-    """The `x` of `unknown.x = ...`, `setattr(unknown, "x", ...)`, `unknown["x"] = ...`, and `unknown.update(x=...)`."""
+    """The `x` of `unknown.x = ...`, `setattr(unknown, "x", ...)`, `unknown["x"] = ...`, `unknown.update(x=...)`, and
+    `dict(x=...)`, which may be merged into a namespace.
+    """
     found: set[str] = set()
     for file in files:
         for node in ast.walk(file.tree):

@@ -588,8 +588,7 @@ def _spells_an_attribute_reaching_every_namespace(node: ast.AST) -> bool:
     ):
         return True
     return isinstance(node, ast.Constant) and any(
-        name in _NAMESPACE_REACHING_ATTRIBUTES
-        and name not in ("__dict__", "__globals__")
+        name in _NAMESPACE_REACHING_ATTRIBUTES and name != "__dict__"
         for name in attribute_names_spelled_by(node)
     )
 
@@ -1736,7 +1735,9 @@ class _WorkspaceAnalyzer:
         if node.attr in _NAMESPACE_REACHING_ATTRIBUTES:
             if modules and node.attr in ("__dict__", "__globals__"):
                 self.modules_with_unknown_rebinding |= modules
-            elif node.attr not in ("__dict__", "__globals__"):
+            elif (
+                node.attr != "__dict__"
+            ):  # the `__globals__` of a function are those of some module
                 self.modules_with_unknown_rebinding.add("*")
         if node.attr == "modules" and self._is_external_module(path, node.value, "sys"):
             self.modules_with_unknown_rebinding.add("*")
