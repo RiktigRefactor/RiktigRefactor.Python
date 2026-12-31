@@ -77,6 +77,15 @@ def string_annotation_naming(
     return None
 
 
+def has_the_future_import(file: SourceFile) -> bool:
+    return any(
+        isinstance(statement, ast.ImportFrom)
+        and statement.module == "__future__"
+        and any(alias.name == "annotations" for alias in statement.names)
+        for statement in file.tree.body
+    )
+
+
 def places_of_strings_in_type_hints(
     context: AnalyzedWorkspace,
 ) -> frozenset[tuple[str, int]]:
