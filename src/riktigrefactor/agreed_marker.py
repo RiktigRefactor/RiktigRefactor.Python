@@ -20,6 +20,7 @@ from riktigrefactor.imports_of_another_file import (
 )
 from riktigrefactor.module_import_effects import module_imported_from
 from riktigrefactor.override_markers import (
+    SPELLING,
     is_certainly_a_marker,
     typing_has_it_on_every_version,
 )
@@ -94,11 +95,56 @@ def typing_certainly_has_it(context: AnalyzedWorkspace, file: SourceFile) -> boo
     """
     if not typing_has_it_on_every_version(context, file):
         return False
-    return versions_declared(context.workspace.root, file.path) is not None or all(
+    if versions_declared(context.workspace.root, file.path) is not None:
+        return True
+    return all(
         one.module == "typing"
         for one in _imports_of_markers(context)
         if one.file.path != file.path
+    ) and not any(
+        _has_a_marker_for_older_versions(context, other)
+        for other in context.workspace.files.values()
+        if other.path != file.path
     )
+
+
+def _has_a_marker_for_older_versions(
+    context: AnalyzedWorkspace, file: SourceFile
+) -> bool:
+    """By its spelling, wherever it is: an import of the name from `typing` that is in a branch or a function, which is a
+    way out for versions without it, one from `typing_extensions` or from a file of the workspace, or the attribute of
+    `typing_extensions`. A module that defines a fallback itself and has no decorator only offers a marker, and shows no
+    use of it.
+    """
+    if SPELLING not in file.text:
+        return False
+    nodes = list(ast.walk(file.tree))
+    defines_one = any(
+        isinstance(node, ast.FunctionDef) and node.name == SPELLING for node in nodes
+    )
+    if defines_one and not any(getattr(node, "decorator_list", None) for node in nodes):
+        return False
+    in_the_workspace = {parts_of(path)[-1] for path in context.workspace.files}
+    imports_typing_extensions = False
+    has_the_attribute = False
+    for node in nodes:
+        if isinstance(node, ast.Import):
+            imports_typing_extensions |= any(
+                alias.name == "typing_extensions" for alias in node.names
+            )
+        elif isinstance(node, ast.Attribute):
+            has_the_attribute |= node.attr == SPELLING
+        elif isinstance(node, ast.ImportFrom) and any(
+            alias.name == SPELLING for alias in node.names
+        ):
+            module = node.module or ""
+            if node.level or module == "typing_extensions":
+                return True
+            if module == "typing" and node not in file.tree.body:
+                return True
+            if module.rpartition(".")[2] in in_the_workspace:
+                return True
+    return imports_typing_extensions and has_the_attribute
 
 
 def _text_of(one: _MarkerImported) -> str:

@@ -1,0 +1,7 @@
+{
+  "refuse": "marker-not-available",
+  "spec": [
+    "Python §7.11 The import statement"
+  ],
+  "notes": "A fallback for Python before 3.12 says that the project runs there, where typing has no marker."
+}
