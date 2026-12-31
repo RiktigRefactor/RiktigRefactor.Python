@@ -32,6 +32,7 @@ from riktigrefactor.definite_assignment import (
 )
 from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
+    calls_of_super_without_arguments,
     use_of_frame_locals_reached_from,
     uses_of_callers_scope,
 )
@@ -839,6 +840,16 @@ class Extraction:
                 raise self.refuse(
                     Codes.DYNAMIC_SCOPE_ACCESS,
                     f"{name} is used in {use.file.path}, and could see the variables of the new function instead.",
+                )
+
+        for use in calls_of_super_without_arguments(context):
+            if (
+                use.file is self.file
+                and self.start <= use.file.start_offset(use.node) < self.end
+            ):
+                raise self.refuse(
+                    Codes.SUPER_OR_CLASS_CELL,
+                    "The selection uses zero-argument super(), which depends on its function.",
                 )
 
     def _scan(self, node: ast.AST, nested: bool, loop_depth: int) -> None:
