@@ -48,7 +48,11 @@ from riktigrefactor.module_import_effects import (
 )
 from riktigrefactor.moved_code import MovedCodeCheck, moved_code_changed
 from riktigrefactor.names_given_to_factories import string_naming_a_saved_object
+from riktigrefactor.names_given_to_test_cases import (
+    places_that_collect_the_tests_of_a_module,
+)
 from riktigrefactor.names_in_strings import find_access_by_spelling
+from riktigrefactor.names_of_test_frameworks import role_of_a_module_global
 from riktigrefactor.plain_values import holds_only_plain_values
 from riktigrefactor.protocol import (
     ALL_OCCURRENCES_OPTION,
@@ -2441,6 +2445,12 @@ class Extraction:
                 f"The statements assign module variables, which {description} could read while they run.",
             )
         self.check_nothing_finds_by_name([symbol.name for symbol in module_globals])
+        for location in places_that_collect_the_tests_of_a_module(context):
+            if module_globals and not self.runs_only_after_the_selection(location):
+                raise self.refuse(
+                    Codes.DYNAMIC_SCOPE_ACCESS,
+                    "The statements assign module variables, which unittest.main could read while they run.",
+                )
         if module_globals and workspace_imports_main(context):
             raise self.refuse(
                 Codes.MODULE_VARIABLE_VISIBLE_ELSEWHERE,
@@ -2466,7 +2476,8 @@ class Extraction:
 
     def check_nothing_finds_by_name(self, names: list[str]) -> None:
         """Code that the statements run could look for a module variable that they assign by its name: in an annotation
-        that is a string, as `typing.get_type_hints` does, or in the string that names an object for pickle.
+        that is a string, as `typing.get_type_hints` does, in the string that names an object for pickle, or as unittest
+        does for `load_tests`.
         """
         context = self.context
         found = string_annotation_naming(
@@ -2482,6 +2493,11 @@ class Extraction:
             if string is not None:
                 where = self.file.location_of_node(string)
                 why = "a string by which pickle looks an object up in the module"
+        for name in names:
+            role = role_of_a_module_global(name)
+            if where is None and role is not None:
+                where = self.file.location_of_offsets(self.start, self.end)
+                why = f"code that looks for {name} by its name: {role}"
         if where is not None:
             raise RefusalError(
                 Codes.MODULE_VARIABLE_VISIBLE_ELSEWHERE,

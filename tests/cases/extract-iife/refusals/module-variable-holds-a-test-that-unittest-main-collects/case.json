@@ -1,0 +1,9 @@
+{
+  "options": {},
+  "refuse": "dynamic-scope-access",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §5.4 The import system"
+  ],
+  "notes": "unittest.main looks through the globals of the module that runs for test cases, and the new function has not assigned T yet."
+}

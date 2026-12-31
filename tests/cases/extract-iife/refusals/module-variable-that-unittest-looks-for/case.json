@@ -1,0 +1,9 @@
+{
+  "options": {},
+  "refuse": "module-variable-visible-elsewhere",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §5.4 The import system"
+  ],
+  "notes": "unittest.main calls load_tests of the module that runs, which the new function has not assigned yet."
+}
