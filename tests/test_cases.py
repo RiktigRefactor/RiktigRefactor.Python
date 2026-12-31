@@ -286,6 +286,14 @@ def check_metadata(metadata: dict[str, Any], case_directory: Path) -> None:
             f"{citation!r} is not 'Python §<number> <title>' or 'Python feature: <name>'"
         )
     assert (case_directory / "input").is_dir(), "the case has no input/ directory"
+    collected = [
+        path.name
+        for pattern in ("test_*.py", "*_test.py")
+        for path in case_directory.rglob(pattern)
+    ]
+    assert not collected, (
+        f"pytest imports {collected} when it collects the tests, which leaves the packages of the case in sys.modules"
+    )
     if "refuse" in metadata:
         assert not (case_directory / "expected").exists(), (
             "a refusal case has no expected/ directory"
