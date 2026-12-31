@@ -113,6 +113,7 @@ from riktigrefactor.star_imports import (
     modules_that_star_imports_mean,
 )
 from riktigrefactor.strings_as_types import (
+    names_in_annotations_kept_as_text,
     string_annotation_naming,
     string_used_as_a_type_naming,
 )
@@ -1833,6 +1834,7 @@ def _refuse_string_annotations(
     names = {symbol.name for symbol in symbols if _is_found_by_its_name(symbol)}
     if names:
         _refuse_annotations_naming(context, names | {new_name})
+    _refuse_annotations_kept_as_text(context, symbols, new_name)
 
 
 def _is_found_by_its_name(symbol: Symbol) -> bool:
@@ -1840,6 +1842,38 @@ def _is_found_by_its_name(symbol: Symbol) -> bool:
     class, which `typing.get_type_hints` adds by their names.
     """
     return symbol.is_module_global or symbol.is_type_parameter
+
+
+def _refuse_annotations_kept_as_text(
+    context: AnalyzedWorkspace, symbols: set[Symbol], new_name: str
+) -> None:
+    """With `from __future__ import annotations`, an annotation is a string that is evaluated in the globals of the
+    module, whatever its names mean where they are written.
+    """
+    renamed = {
+        (occurrence.file, occurrence.start_offset)
+        for symbol in symbols
+        for occurrence in context.bindings.occurrences_of(symbol)
+    }
+    names_of_globals = {s.name for s in symbols if s.is_module_global}
+    only_where_written = {s.name for s in symbols if not _is_found_by_its_name(s)}
+    for file, name in names_in_annotations_kept_as_text(context):
+        is_renamed = (file.path, file.start_offset(name)) in renamed
+        if is_renamed and name.id in only_where_written:
+            why = "its text changes, but it is evaluated in the globals of the module, where the name means something else"
+        elif (
+            not is_renamed
+            and names_of_globals
+            and name.id in names_of_globals | {new_name}
+        ):
+            why = f"{name.id} means something else where it is written, but it is evaluated in the globals of the module"
+        else:
+            continue
+        raise _refuse(
+            RenameRefusalCodes.STRING_NAMES_SYMBOL,
+            f"With `from __future__ import annotations`, this annotation is a string: {why}.",
+            file.location_of_node(name),
+        )
 
 
 def _refuse_annotations_naming(context: AnalyzedWorkspace, names: set[str]) -> None:

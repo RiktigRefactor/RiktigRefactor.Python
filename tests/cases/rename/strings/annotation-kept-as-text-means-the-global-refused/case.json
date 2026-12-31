@@ -1,0 +1,12 @@
+{
+  "options": {
+    "newName": "zz"
+  },
+  "refuse": "string-names-symbol",
+  "spec": [
+    "Python §7.6 Function definitions",
+    "Python feature: PEP 563 postponed evaluation of annotations"
+  ],
+  "notes": "The annotation names the local CV where it is written, so it keeps its text, but dataclasses looks CV up in the globals of the module, where it would be gone.",
+  "minimumPythonVersion": "3.7"
+}

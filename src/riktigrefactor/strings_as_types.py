@@ -77,6 +77,22 @@ def string_annotation_naming(
     return None
 
 
+def names_in_annotations_kept_as_text(
+    context: AnalyzedWorkspace,
+) -> Iterator[tuple[SourceFile, ast.Name]]:
+    """The names in the annotations of the files with `from __future__ import annotations`, where each annotation is a
+    string that is evaluated by name later, in the globals of a module.
+    """
+    for file in context.workspace.files.values():
+        if not has_the_future_import(file):
+            continue
+        for node in ast.walk(file.tree):
+            for annotation in _annotations_of(node):
+                for inner in ast.walk(annotation):
+                    if isinstance(inner, ast.Name):
+                        yield file, inner
+
+
 def has_the_future_import(file: SourceFile) -> bool:
     return any(
         isinstance(statement, ast.ImportFrom)
