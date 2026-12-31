@@ -1,0 +1,3 @@
+attr_two_classes 10: attribute-not-supported
+defcls_method 1: accepted
+defcls_dispatch 1: accepted
