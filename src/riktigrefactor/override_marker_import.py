@@ -355,8 +355,18 @@ class MarkerImport:
             return any(
                 occurrence.symbol.kind is SymbolKind.ATTRIBUTE
                 for occurrence in module.occurrences_of_node(node)
-            )
+            ) and not self._is_another_module(file, node.value)
         return self.name in getattr(node, "kwd_attrs", ())  # `case Shop(name=...)`
+
+    def _is_another_module(self, file: SourceFile, node: ast.expr) -> bool:
+        """Certainly, as in `typing.override`. One that is neither of Python nor of the workspace is not known."""
+        found = self.context.bindings.meanings.of_expression(file, node).certain
+        if found is None or found.name or found.module == self.file.module_key:
+            return False
+        return found.kind is SymbolKind.MODULE or (
+            found.kind is SymbolKind.EXTERNAL
+            and found.module in (*STANDARD_LIBRARY_MODULES, _TYPING_EXTENSIONS)
+        )
 
     # ---- the change --------------------------------------------------------------------------------------------
 

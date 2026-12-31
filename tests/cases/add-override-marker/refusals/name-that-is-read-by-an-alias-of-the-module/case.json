@@ -1,0 +1,8 @@
+{
+  "refuse": "marker-not-certain",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python \u00a77.11 The import statement"
+  ],
+  "minimumPythonVersion": "3.12"
+}

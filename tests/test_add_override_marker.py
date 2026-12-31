@@ -615,6 +615,61 @@ def test_code_that_may_look_for_the_import(code, is_accepted):
     assert isinstance(result, Success) == is_accepted, result
 
 
+def _import_beside(directory: Path, other: str) -> str:
+    """With another file that has an attribute `override` of something."""
+    files = {
+        "pyproject.toml": '[project]\nrequires-python = ">=3.12"\n',
+        "price.py": _ERROR,
+        "marks.py": _MARKER,
+        "other.py": other,
+    }
+    return _import_added(directory, files)
+
+
+@pytest.mark.skipif(sys.version_info < (3, 12), reason="typing has no marker")
+@pytest.mark.parametrize(
+    "other",
+    [
+        "import typing\nmark = typing.override\n",
+        "import typing as t\n\nclass A:\n    @t.override\n    def __repr__(self): return ''\n",
+        "import typing_extensions\nmark = typing_extensions.override\n",
+        "import marks\nmark = marks.override\n",
+        "import marks as price\nmark = price.override\n",
+    ],
+)
+def test_the_marker_of_another_module_is_not_the_new_name(other, tmp_path):
+    assert _import_beside(tmp_path, other) == "from typing import override"
+
+
+@pytest.mark.skipif(sys.version_info < (3, 12), reason="typing has no marker")
+@pytest.mark.parametrize(
+    "other",
+    [
+        "import price\nmark = lambda: price.override\n",
+        "import price as typing\nmark = lambda: typing.override\n",
+        "import typing\nif typing.TYPE_CHECKING:\n    import price as typing\nmark = lambda: typing.override\n",
+        "import typing\n\ndef mark(typing): return typing.override\n",
+        "import typing, price\nfor one in (typing, price): getattr(one, 'x', one).override\n",
+        "import sys\nmark = lambda: sys.modules['price'].override\n",
+        "from fancy import plugin\nmark = lambda: plugin.override\n",
+        "import fancy\nmark = lambda: fancy.override\n",
+    ],
+)
+def test_an_attribute_that_may_be_the_new_name(other, tmp_path):
+    assert _import_beside(tmp_path, other).startswith("The marker is not certain")
+
+
+@pytest.mark.skipif(sys.version_info < (3, 12), reason="typing has no marker")
+def test_the_marker_of_typing_in_one_file_and_an_import_in_the_others(tmp_path):
+    files = {
+        **_SHOP,
+        "pyproject.toml": '[project]\nrequires-python = ">=3.12"\n',
+        "shop/rate.py": "import typing\n\nmark = typing.override\n",
+    }
+
+    assert _import_added(tmp_path, files) == "from shop._override import override"
+
+
 def _may_miss_collections_abc(first_import: str) -> str:
     """The code of a file that finds `collections.abc` only when something has loaded it."""
     workspace = Workspace.from_texts(
