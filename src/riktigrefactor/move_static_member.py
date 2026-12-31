@@ -34,6 +34,7 @@ from riktigrefactor.imports_of_another_file import (
     files_led_through,
     why_a_new_import_may_fail,
 )
+from riktigrefactor.listed_files import check_nothing_lists_files
 from riktigrefactor.make_method_static import check_staticmethod_is_the_builtin
 from riktigrefactor.matching_nodes import MatchingNodes
 from riktigrefactor.module_import_effects import (
@@ -193,6 +194,7 @@ class _Move:
         source = workspace.file(request.file)
         module_part, _, self.target_class_name = request.target.rpartition(".")
         self.creates_target = False
+        path = ""
         if module_part == "" or module_part == source.module_name:
             target_module_name = source.module_name
         elif module_part in workspace.modules:
@@ -213,6 +215,7 @@ class _Move:
         self.context = AnalyzedWorkspace(workspace, analyze_workspace(workspace))
         self.source = workspace.file(request.file)
         if self.creates_target:
+            check_nothing_lists_files(self.context, path)
             self.target_module_name = module_part
             self.target = workspace.modules[module_part]
         elif (
