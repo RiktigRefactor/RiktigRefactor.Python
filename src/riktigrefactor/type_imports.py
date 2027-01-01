@@ -250,7 +250,7 @@ class TypeImports:
 
     def _check_type_checking_can_be_added(self) -> None:
         """The import of it runs, and the module has one more global then."""
-        workspace, bindings = self.context.workspace, self.context.bindings
+        bindings = self.context.bindings
         symbol = self._global(_TYPE_CHECKING)
         if uses_name(self.context, self.file, _TYPE_CHECKING):
             raise self._not_certain(
