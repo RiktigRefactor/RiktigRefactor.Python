@@ -203,7 +203,10 @@ Other refactorings:
 - Remove Dead Assignment refuses `temp = 0` when a later assignment precedes every read (`variable-is-used`); Split Variable first helps.
 - Move Statement into Branches refuses `if a: return None` on one line though that branch gets no copy.
 - Make Method Static refuses a parenthesized first argument (`self.scaled((x))`).
-- Replace Duplicate Function refuses `keep` in another file.
+- Replace Duplicate Function refuses `keep` in another file, and callers in other files.
+  Accepting them needs proof that each global means the same in both modules.
+- Replace Duplicate Function and Move to Module refuse annotations; accept them.
+  A module that riktig creates then needs `from __future__ import annotations`.
 - Reorder Parameters refuses methods and `__init__`; Extract Object from Arguments' closed-class checks could allow some.
   Attack it until a pass is clean, also with stubs, `atexit`, `signal`, pytest plugins and Pythons before 3.15.
 
