@@ -76,6 +76,18 @@ def if_statement_at(file: SourceFile, offset: int) -> ast.If | None:
     return None
 
 
+def innermost_if_with_header_at(file: SourceFile, offset: int) -> ast.If | None:
+    """The innermost `if` statement or `elif` clause whose header (up to its body) holds the offset."""
+    found = None
+    for node in ast.walk(file.tree):
+        if isinstance(node, ast.If) and file.start_offset(
+            node
+        ) <= offset < file.start_offset(node.body[0]):
+            if found is None or file.start_offset(node) > file.start_offset(found):
+                found = node
+    return found
+
+
 def block_containing(parent: ast.AST, statement: ast.stmt) -> list[ast.stmt]:
     for _, value in ast.iter_fields(parent):
         if isinstance(value, list) and any(item is statement for item in value):

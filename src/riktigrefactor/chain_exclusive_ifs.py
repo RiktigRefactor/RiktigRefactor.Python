@@ -9,7 +9,7 @@ import ast
 from dataclasses import dataclass
 
 from riktigrefactor.dynamic_access import AnalyzedWorkspace, find_dynamic_access
-from riktigrefactor.if_chains import is_elif
+from riktigrefactor.if_chains import innermost_if_with_header_at, is_elif
 from riktigrefactor.local_variables import is_in_generator_expression
 from riktigrefactor.protocol import (
     ALLOW_CUSTOM_EQUALITY_OPTION,
@@ -117,14 +117,8 @@ def chain_exclusive_ifs(
 def _if_statement_at(
     context: AnalyzedWorkspace, file: SourceFile, offset: int
 ) -> ast.If:
-    """The innermost `if` statement or `elif` clause whose header (up to its body) holds the offset."""
-    found = None
-    for node in ast.walk(file.tree):
-        if isinstance(node, ast.If) and file.start_offset(
-            node
-        ) <= offset < file.start_offset(node.body[0]):
-            if found is None or file.start_offset(node) > file.start_offset(found):
-                found = node
+    """Like `innermost_if_with_header_at`, but refuses where there is none, or it is an `elif` clause."""
+    found = innermost_if_with_header_at(file, offset)
     if found is None:
         raise RefusalError(
             ChainExclusiveIfsCodes.NOT_AN_IF_STATEMENT,
