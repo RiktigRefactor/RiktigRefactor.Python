@@ -4,14 +4,12 @@ Goal: use newer Python in our own code, without dropping the projects on older v
 
 ## Design
 
-- The engine runs on the last 4 minor versions of Python: 3.12 to 3.15 now, and 3.13 to 3.16 once 3.16 is released.
+- The engine runs on the last 4 minor versions of Python, making those a runtime depedency.
 - A project on one of these versions is checked directly, by an engine on the project's own Python, as today.
 - A project on an older version is checked by an engine on the newest of the 4 that is installed.
   A small probe runs on the project's Python and answers what depends on it.
   If none of the 4 is installed, refuse and say how to install one.
-- No version loses refactorings.
-- The project's Python always decides, also about a module that only one of the two Pythons has.
-  If the probe cannot answer, refuse; never fall back to the engine's own Python.
+- The same refactorings are supported on all versions of Python.
 - Direct runs and the probe share the code that answers, so that they cannot drift apart.
   That code must run on Python 3.5 without the converter in `npm/`, so it stays in old-style Python: type comments, no f-strings.
 - One question per round trip, with the answers remembered in memory.
