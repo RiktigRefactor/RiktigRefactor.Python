@@ -120,8 +120,10 @@ General:
   - Rename: a local that an annotation names under the future import, even in a function, where nothing reads it.
   - Extract IIFE: every module variable that any annotation or type string names.
 - One unparsable (Python 2) file stops every refactoring (`file-not-parseable`); only Remove Unused Import has `--exclude`.
+  This refuses all of this repo under Python 3.13, for the t-string in `tests/cases/change-comment/refusals/in-a-t-string/input/main.py`.
 - Adding or renaming a module-level name is refused for every name of a module where any file mentions `__path__` (as plugin loaders using `pkgutil.iter_modules` do), and for a name that a data file of the package starts with (`rates.txt`).
   Distinguish reads of `__path__` from changes, and modules from data files.
+  On this repo, which mentions `__path__`, Extract Method refuses every new name (`function-name-taken`).
 - A workspace with `__main__.py` is refused as part of a project when a repository file outside it says `import __main__`.
 - An import by a name that means nothing from the root (`from shop import Order` for `backend/shop.py`) is refused where it would change; follow it when only one file and no installed module has the name.
 - Refuse cleanly when the repo uses a language version the analyzer cannot parse, or lacks a needed build tool.
@@ -172,6 +174,10 @@ Move Static Member:
 
 Extract Method:
 
+- False refusals (`dynamic-scope-access`) on this repo:
+  - "calls `enum.Enum`" for a selection that calls only `ast.walk`: `class X(enum.Enum)` counts as storing `Enum`, and "walk" is in some string (`suspect_calls.py`).
+    Likely fix: a base class is not a stored value.
+  - "`vars` is used in `attribute_reads.py`": cause unknown.
 - Takes `class _:` for one that mangles private names, an async generator expression for `await`, a class inside the selection whose method calls `super()` for a class cell, and `global G` assigned inside the selection for a global write.
 - Refuses a nested `def` capturing a parameter that never changes (`declaration-escapes`), though the lambda form is accepted.
 - Takes a variable assigned under `if 1:` or before `break` in `while True:` for possibly unbound.
