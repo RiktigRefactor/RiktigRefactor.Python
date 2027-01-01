@@ -19,7 +19,7 @@ You are making an adversarial pass on the Extract Method refactoring of riktig-p
 
 Rules:
 
-- First read the Extract Method page and behavior-change-hazards.md in https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main. You may also read README.md, correctness-and-refusal-principles.md, and limitations.md there.
+- First read the Extract Method page and behavior-change-hazards.md in <https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main>. You may also read README.md, correctness-and-refusal-principles.md, and limitations.md there.
 - Do not read the source, tests, or docs in REPO or in other language repos. The tool is a black box.
 - Work only in SCRATCH/break-it-python-rROUND/. Each attack is a directory <NNN_short_name>/ with orig/m.py (unchanged) and ref/m.py (a copy you refactor), plus any other files it needs.
 - Run: REPO/.venv/Scripts/python.exe -P -m riktigrefactor extract-method --experimental --workspace DIR/ref --file m.py --range L:C-L:C --new-name extracted_fn --apply --json
