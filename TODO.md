@@ -95,6 +95,8 @@ Delete suppressions a few kinds at a time; unneeded ones are not reported.
   - Extract Method: a function with `from pkg import sub` and `import pkg.sub.deep`, where `pkg/sub/__init__.py` runs a statement.
   - Extract Method: a selection inside 200 nested parentheses, to which the call adds one.
   - Move Static Member: a file that imports the target class and rebinds its name at module level, as `for Target in (1,): pass`.
+- Move to Module and Move Static Member can still add an import that fails where a script is run by its path, and no file imports it or its package by a short name:
+  the file that gains the import is itself the script (`python app/pricing.py` gains `from app.sums import add`), or the script's directory is another import root (`python src/run.py` imports `app.shop`, which gains `from tools.pricing import total`).
 - `standard_modules.py` lists what any supported Python loads at startup, so on a newer Python a root `types.py`, `collections.py`, `functools.py`, `keyword.py`, `operator.py` or `reprlib.py` gets no module name, and `import types` is taken for Python's, though Python loads the file.
   Make it depend on the checked version.
 - Add Type Annotation with `typeImports` and Extract Object from Arguments import `typing` or `dataclasses` even where a workspace file hides a module that these load, such as `reprlib.py`.

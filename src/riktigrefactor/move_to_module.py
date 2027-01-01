@@ -20,7 +20,10 @@ from riktigrefactor.dynamic_access import (
     uses_of_sys_modules,
 )
 from riktigrefactor.imported_files import files_imported_by, modules_named_by
-from riktigrefactor.imports_of_another_file import why_a_new_import_may_fail
+from riktigrefactor.imports_of_another_file import (
+    why_a_new_import_in_the_file_may_fail,
+    why_a_new_import_may_fail,
+)
 from riktigrefactor.inline_function import FUNCTIONS_THAT_SEE_THE_RUNNING_FRAME
 from riktigrefactor.listed_files import check_nothing_lists_files
 from riktigrefactor.members_with_a_role import role_of_global
@@ -516,6 +519,7 @@ class _Move:
     def _check_imports_to_copy(self) -> None:
         for statement, aliases in self.imports_to_copy.values():
             copied = self._copied_import(statement, aliases)
+            self._check_target_may_gain(copied)
             for alias in aliases:
                 name = alias.asname or alias.name.partition(".")[0]
                 symbol = Symbol(SymbolKind.BINDING, self.target.module_key, (), name)
@@ -547,6 +551,25 @@ class _Move:
                     "that uses the function or the other module: an import cycle.",
                 )
             self._check_import_is_unobservable(self.target, copied)
+
+    def _check_target_may_gain(self, statement: ast.Import | ast.ImportFrom) -> None:
+        """An import of a file of the workspace; one of Python or an installed package works wherever the target runs."""
+        if isinstance(statement, ast.ImportFrom) and statement.level:
+            modules = [self.source.module_name or ""]  # a file of its package
+        elif isinstance(statement, ast.ImportFrom):
+            modules = [statement.module or ""]
+        else:
+            modules = [alias.name for alias in statement.names]
+        tops = {name.partition(".")[0] for name in self.workspace.modules}
+        if tops.isdisjoint(name.partition(".")[0] for name in modules):
+            return
+        why = why_a_new_import_in_the_file_may_fail(self.context, self.target)
+        if why is not None:
+            raise RefusalError(
+                RefusalCodes.MODULE_MAY_HAVE_ANOTHER_NAME,
+                f"{self.target.path} would need `{_text_of_import(statement)}`, which may fail: {why}.",
+                self.location,
+            )
 
     def _check_import_is_unobservable(
         self, file: SourceFile, statement: ast.Import | ast.ImportFrom

@@ -320,4 +320,5 @@ This applies to every refactoring that checks for code using a module-level name
   Only `sys.path.insert` or `sys.path.append` of a directory computed from `__file__` with `os.path` and literals is resolved; any other change may put any directory of the workspace first, but is not taken to hide a module of Python.
 - Move Static Member and Move to Module add an import of a module only when some file imports, not relatively, from the same import root and package, which shows that the name works, or, for Move to Module, when both files are in one directory that is not a package.
   They do not add one to a file of a package that may run as a script and imports nothing from its package.
+  Nor to a file that, or whose package, some file imports by a shorter name (`from pricing import RATE` for `app/pricing.py`); this also holds for an import of the workspace that Move to Module copies into the target.
 - Source files must be UTF-8.
