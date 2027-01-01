@@ -12,7 +12,11 @@ from dataclasses import dataclass
 
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.import_path_changes import other_files_of_modules
-from riktigrefactor.import_roots import files_run_from, may_be_a_script
+from riktigrefactor.import_roots import (
+    files_run_from,
+    imports_of_files,
+    may_be_a_script,
+)
 from riktigrefactor.module_import_effects import (
     ImportStatement,
     names_the_file_may_be_imported_as,
@@ -24,7 +28,12 @@ from riktigrefactor.semantics import (
     Symbol,
     SymbolKind,
 )
-from riktigrefactor.source_files import Parts, imports_of, parts_of
+from riktigrefactor.source_files import (
+    Parts,
+    imports_of,
+    parts_of,
+    with_parents,
+)
 from riktigrefactor.workspace import SourceFile
 
 
@@ -74,6 +83,9 @@ def why_a_new_import_may_fail(
     if found is not None:
         other, when = found
         return f"{importer.path} would import {name}, which means {other.path} {when}."
+    why = why_a_new_import_in_the_file_may_fail(context, importer)
+    if why is not None:
+        return f"{importer.path} would import {name}, which may fail: {why}."
     is_in_the_same_directory = (
         parts_of(importer.path)[:-1] == parts_of(target.path)[:-1]
     )
@@ -89,6 +101,22 @@ def why_a_new_import_may_fail(
             f"{importer.path} would import {name}, but {importer.path} may run as a script, whose import root is its "
             "own directory."
         )
+    return None
+
+
+def why_a_new_import_in_the_file_may_fail(
+    context: AnalyzedWorkspace, file: SourceFile
+) -> str | None:
+    """A file, or its package, that is imported by a short name may run where the names of the workspace do not work."""
+    if file.module_name is None:
+        return None
+    short_names = names_the_file_may_be_imported_as(file) - {file.module_name}
+    for name in with_parents(file.module_name):
+        parts = name.split(".")
+        short_names |= {".".join(parts[start:]) for start in range(1, len(parts))}
+    for importer, imports in imports_of_files(context.workspace).items():
+        for name in sorted(short_names & imports.absolute):
+            return f"{importer} imports {name}, which may be a short name of {file.path} or its package"
     return None
 
 

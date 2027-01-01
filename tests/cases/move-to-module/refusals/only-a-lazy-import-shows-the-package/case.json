@@ -1,0 +1,13 @@
+{
+  "options": {
+    "target": "app.pricing"
+  },
+  "refuse": "module-may-have-another-name",
+  "spec": [
+    "Python §7.11 The import statement",
+    "Python §5.5 The Path Based Finder"
+  ],
+  "notes": "The lazy import never runs in the script, so it does not show that an import of app works there.",
+  "naiveShouldFail": true,
+  "minimumPythonVersion": "3.15"
+}
