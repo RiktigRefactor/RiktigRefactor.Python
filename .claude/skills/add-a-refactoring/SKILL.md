@@ -53,8 +53,10 @@ For a quick check while working, run the test files you touched with `python -m 
 ## Documentation
 
 - [ ] `docs/<name>.md`, and `docs/limitations.md`.
-- [ ] `README.md` and `docs/library.md`.
-- [ ] `src/riktigrefactor/SKILL.md`.
+- [ ] `README.md` (its section; the status table is generated) and `docs/library.md`.
+- [ ] `RIKTIG_WRITE_EXPECTED=1 python -m pytest tests/test_refactoring_lists.py`, then `mise run mdsnippets`, which updates the status table.
+  A title that differs from the one in commit messages goes in that test file.
+- [ ] `src/riktigrefactor/SKILL.md`: one row, in the table for its status.
 
 ## Background
 
