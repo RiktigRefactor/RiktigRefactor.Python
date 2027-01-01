@@ -231,6 +231,24 @@ class WritingAnnotations:
             self.file.location_of_offsets(offset, offset),
         )
 
+    def wanted_annotations_of(
+        self, request: AnnotationRequest, type_when_none_is_given: Callable[[], str]
+    ) -> Iterator[tuple[Annotated, str]]:
+        """What gets a type, and its text; `type_when_none_is_given` refuses where there is none."""
+        if request.types:
+            yield from self.wanted_annotations_by_name(request)
+        elif request.type is not None:
+            yield self.target, request.type
+        else:
+            yield self.target, type_when_none_is_given()
+
+    def target_and_parent_of(self, node: ast.AST) -> tuple[ast.AST, ast.AST | None]:
+        """The outermost attribute that the node is part of, or the node, and what has it."""
+        parent = self.context.parents.of(self.file, node)
+        while isinstance(parent, ast.Attribute):
+            node, parent = parent, self.context.parents.of(self.file, parent)
+        return node, parent
+
     def wanted_annotations_by_name(
         self, request: AnnotationRequest
     ) -> Iterator[tuple[Annotated, str]]:

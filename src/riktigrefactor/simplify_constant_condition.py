@@ -19,6 +19,7 @@ from riktigrefactor.dropped_code import (
     check_no_annotation_is_dropped,
     check_scopes_stay,
 )
+from riktigrefactor.if_chains import innermost_if_with_header_at
 from riktigrefactor.matching_nodes import MatchingNodes
 from riktigrefactor.parentheses import is_the_same_without_parentheses
 from riktigrefactor.partly_constant_conditions import (
@@ -171,14 +172,8 @@ def _with_shorter_condition(
 
 
 def _if_statement_at(file: SourceFile, offset: int) -> ast.If:
-    """The innermost `if` statement whose header (from `if` or `elif` to the start of its body) holds the offset."""
-    found = None
-    for node in ast.walk(file.tree):
-        if isinstance(node, ast.If) and file.start_offset(
-            node
-        ) <= offset < file.start_offset(node.body[0]):
-            if found is None or file.start_offset(node) > file.start_offset(found):
-                found = node
+    """Like `innermost_if_with_header_at`, but refuses where there is none."""
+    found = innermost_if_with_header_at(file, offset)
     if found is None:
         raise RefusalError(
             SimplifyConstantConditionCodes.NOT_AN_IF_STATEMENT,

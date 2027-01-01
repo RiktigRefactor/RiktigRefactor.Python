@@ -12,6 +12,7 @@ import re
 import tokenize
 
 from riktigrefactor import newer_syntax, syntax_trees
+from riktigrefactor.if_chains import if_statement_at
 from riktigrefactor.protocol import (
     IntroduceGuardClauseRequest,
     RefusalCodes,
@@ -93,13 +94,9 @@ def introduce_guard_clause(
 
 
 def _if_statement_at(file: SourceFile, offset: int) -> ast.If:
-    for node in ast.walk(file.tree):
-        if isinstance(node, ast.If):
-            start = file.start_offset(node)
-            if start <= offset <= start + len("if") and file.text.startswith(
-                "if", start
-            ):
-                return node
+    found = if_statement_at(file, offset)
+    if found is not None:
+        return found
     raise RefusalError(
         IntroduceGuardClauseCodes.NOT_AN_IF_STATEMENT,
         "The cursor is not on the `if` of an if statement (not an elif).",

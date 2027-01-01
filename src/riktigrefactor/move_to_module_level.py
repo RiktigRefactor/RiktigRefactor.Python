@@ -12,6 +12,10 @@ from typing import Union
 
 from riktigrefactor import syntax_trees
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
+from riktigrefactor.function_definitions import (
+    has_decorator_or_annotation,
+    has_only_constant_defaults,
+)
 from riktigrefactor.members_with_a_role import role_of_global
 from riktigrefactor.module_import_effects import names_of_submodules
 from riktigrefactor.names_in_strings import find_access_by_spelling
@@ -149,24 +153,8 @@ def _check_definition(
     function: _FunctionNode,
     location: Location,
 ) -> None:
-    arguments = function.args
-    all_arguments = [
-        *arguments.posonlyargs,
-        *arguments.args,
-        *arguments.kwonlyargs,
-        arguments.vararg,
-        arguments.kwarg,
-    ]
-    defaults = [
-        *arguments.defaults,
-        *(d for d in arguments.kw_defaults if d is not None),
-    ]
-    if (
-        function.decorator_list
-        or getattr(function, "type_params", None)
-        or function.returns is not None
-        or any(a is not None and a.annotation is not None for a in all_arguments)
-        or not all(isinstance(default, ast.Constant) for default in defaults)
+    if has_decorator_or_annotation(function) or not has_only_constant_defaults(
+        function.args
     ):
         raise _refuse(
             MoveToModuleLevelCodes.DEFINITION_TIME_BEHAVIOR,

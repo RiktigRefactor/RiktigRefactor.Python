@@ -35,6 +35,7 @@ from riktigrefactor.new_local_name import (
     check_name_is_unused_in_function,
     check_new_local_name,
 )
+from riktigrefactor.node_replacement import replace_nodes
 from riktigrefactor.own_scope import FUNCTIONS, nodes_of_the_scope
 from riktigrefactor.parentheses import in_place_of
 from riktigrefactor.protocol import (
@@ -983,7 +984,7 @@ class _ExpectedTrees:
         """Refuses any other change; gives the new argument of each call, by the argument's `id`, as it is in the new files."""
         counterparts: dict[int, ast.AST] = {}
         for path, tree in self.trees.items():
-            _replace_nodes(tree, self._replacements)
+            replace_nodes(tree, self._replacements)
             new_tree = new_workspace.file(path).tree
             if syntax_trees.dump(tree) != syntax_trees.dump(new_tree):
                 raise RefusalError(
@@ -993,14 +994,6 @@ class _ExpectedTrees:
             for one, other in zip(ast.walk(tree), ast.walk(new_tree)):
                 counterparts[id(one)] = other
         return {key: counterparts[id(v)] for key, v in self._new_arguments.items()}
-
-
-def _replace_nodes(tree: ast.AST, replacements: dict[int, ast.AST]) -> None:
-    class Replacer(ast.NodeTransformer):
-        def visit(self, node: ast.AST) -> ast.AST:
-            return self.generic_visit(replacements.get(id(node), node))
-
-    Replacer().visit(tree)
 
 
 def _add_options(command: argparse.ArgumentParser) -> None:

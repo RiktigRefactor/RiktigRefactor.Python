@@ -23,6 +23,7 @@ from riktigrefactor.names_set_from_outside import (
     _ROLES_THAT_UNBIND,
     why_name_may_not_be_the_builtin,
 )
+from riktigrefactor.node_replacement import replace_nodes
 from riktigrefactor.own_scope import nodes_of_the_scope
 from riktigrefactor.parentheses import is_the_same_without_parentheses
 from riktigrefactor.plain_values import holds_only_plain_values
@@ -589,7 +590,7 @@ def _verify_trees(
             del elements.elts[index]
             if len(elements.elts) == 1:
                 replacements[id(copies.of(one.whole))] = elements.elts[0]
-        _replace_nodes(expected, replacements)
+        replace_nodes(expected, replacements)
         if syntax_trees.dump(expected) != syntax_trees.dump(
             new_workspace.file(path).tree
         ):
@@ -597,14 +598,6 @@ def _verify_trees(
                 RefusalCodes.INTERNAL_VERIFICATION_FAILED,
                 f"{path} changed in a way other than removing the value.",
             )
-
-
-def _replace_nodes(tree: ast.AST, replacements: dict[int, ast.AST]) -> None:
-    class Replacer(ast.NodeTransformer):
-        def visit(self, node: ast.AST) -> ast.AST:
-            return self.generic_visit(replacements.get(id(node), node))
-
-    Replacer().visit(tree)
 
 
 def _add_options(command: argparse.ArgumentParser) -> None:

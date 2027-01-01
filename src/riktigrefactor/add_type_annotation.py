@@ -52,9 +52,7 @@ class _Adding:
         self.module = writing.module
 
     def assignment_to(self, node: ast.AST) -> ast.Assign | None:
-        parent = self.context.parents.of(self.file, node)
-        while isinstance(parent, ast.Attribute):
-            node, parent = parent, self.context.parents.of(self.file, parent)
+        node, parent = self.writing.target_and_parent_of(node)
         if isinstance(parent, ast.AnnAssign) and parent.target is node:
             raise self._already_annotated(parent)
         if isinstance(parent, ast.Assign) and parent.targets == [node]:
@@ -71,13 +69,11 @@ class _Adding:
     def wanted_annotations(
         self, request: AnnotationRequest
     ) -> Iterator[tuple[Annotated, str]]:
-        if request.types:
-            yield from self.writing.wanted_annotations_by_name(request)
-        elif request.type is not None:
-            yield self.writing.target, request.type
-        else:
-            self._check_returns_nothing()
-            yield self.writing.target, "None"
+        yield from self.writing.wanted_annotations_of(request, self._type_from_the_code)
+
+    def _type_from_the_code(self) -> str:
+        self._check_returns_nothing()
+        return "None"
 
     def _check_returns_nothing(self) -> None:
         """Without a type, only `-> None` is added, where the code alone says so."""

@@ -16,6 +16,10 @@ from riktigrefactor.dynamic_access import (
     AnalyzedWorkspace,
     find_uses_of_the_spelling_outside_the_binding_model,
 )
+from riktigrefactor.function_definitions import (
+    has_decorator_or_annotation,
+    has_only_constant_defaults,
+)
 from riktigrefactor.imports_of_another_file import check_no_import_only_may_mean
 from riktigrefactor.members_with_a_role import check_function_has_no_role
 from riktigrefactor.names_in_strings import (
@@ -238,29 +242,9 @@ def _check_equivalent(
         )
 
     for function in (kept, duplicate):
-        arguments = function.args
-        every_argument = [
-            *arguments.posonlyargs,
-            *arguments.args,
-            *arguments.kwonlyargs,
-            arguments.vararg,
-            arguments.kwarg,
-        ]
-        defaults = [
-            *arguments.defaults,
-            *(default for default in arguments.kw_defaults if default is not None),
-        ]
-        if (
-            function.decorator_list
-            or getattr(function, "type_params", None)
-            or function.returns is not None
-            or any(
-                argument is not None and argument.annotation is not None
-                for argument in every_argument
-            )
-        ):
+        if has_decorator_or_annotation(function):
             raise differ("a decorator, type parameter, or annotation is not supported")
-        if not all(isinstance(default, ast.Constant) for default in defaults):
+        if not has_only_constant_defaults(function.args):
             raise differ(
                 "a default that is not a constant is a separate object for each function"
             )
