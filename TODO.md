@@ -72,6 +72,10 @@ From the passes of 2026-12-30; attacks are in the [corpus](docs/corpus.md) with 
 - Find out why refactorings stall for minutes on `asyncio` of the standard library.
 - The [new random programs](docs/corpus.md#new-random-programs) never got Move Static Member or Make Method Static accepted.
 
+## Habit hooks
+
+- Decide for each of the 9 broad `except` clauses that habit-hooks reports whether it is a deliberate boundary.
+
 ## Types
 
 Check with mypy as strictly as it can, beyond `--strict`.
