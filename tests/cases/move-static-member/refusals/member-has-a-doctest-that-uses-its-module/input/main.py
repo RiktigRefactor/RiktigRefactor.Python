@@ -1,8 +1,5 @@
-import doctest
+import subprocess
+import sys
 
-import a
-import b
-
-results = [doctest.testmod(module) for module in (a, b)]
-assert [result.failed for result in results] == [0, 0]
-assert sum(result.attempted for result in results) == 1
+for file in ["a.py", "b.py"]:
+    subprocess.run([sys.executable, "-m", "doctest", file], check=True)

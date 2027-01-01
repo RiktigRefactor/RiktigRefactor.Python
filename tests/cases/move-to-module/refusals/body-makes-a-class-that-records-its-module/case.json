@@ -1,0 +1,11 @@
+{
+  "options": {
+    "target": "shapes"
+  },
+  "refuse": "body-depends-on-its-module",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §3.2 The standard type hierarchy"
+  ],
+  "notes": "namedtuple records the module that calls it in the class, and pickle looks the class up there."
+}
