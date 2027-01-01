@@ -120,6 +120,68 @@ claude mcp add riktig-py -- riktig-py mcp
 
 The 🟡 refactorings run only with [`--experimental`](docs/command-line.md#experimental-refactorings).
 
+### Rename
+
+Rename renames a local, parameter, function, class, or module-level name and every reference to it across the workspace, including through imports.
+It also renames a method, with its overrides, or a `self.name` instance attribute when every use of it can be seen, or [with an option](docs/rename.md#type-hints), when type hints say what the objects are.
+
+#### Before
+
+Rename `total` to `grand_total`:
+
+```python
+def total(items):
+    return sum(items)
+
+
+def receipt(items):
+    return f"Total: {total(items)}"
+```
+
+#### After
+
+```python
+def grand_total(items):
+    return sum(items)
+
+
+def receipt(items):
+    return f"Total: {grand_total(items)}"
+```
+
+See more details in [docs/rename.md](docs/rename.md).
+
+### Extract Non-capturing Lambda / IIFE
+
+Extract Non-capturing Lambda / IIFE wraps a selected expression, or whole statements, in an immediately-invoked lambda or function that captures nothing from enclosing function scopes.
+Every local it reads becomes a parameter, and every local it writes that the rest of the function reads is returned and assigned back.
+
+#### Before
+
+```python
+def step(a, b):
+    a += 1
+    b = a * 2
+    return a, b
+```
+
+#### After
+
+```python
+def step(a, b):
+    def _extracted1(a):
+        a += 1
+        b = a * 2
+        return a, b
+
+    a, b = _extracted1(a)
+    return a, b
+```
+
+An expression becomes `(lambda subtotal, shipping: subtotal + shipping)(subtotal, shipping)`.
+
+See more details in [docs/extract-iife.md](docs/extract-iife.md).
+
 ## Reporting issues
 
 [Open an issue](https://github.com/RiktigRefactor/RiktigRefactor.Python/issues/new/choose); `riktig-py report-issue` drafts one with your environment, and sends nothing.
