@@ -93,6 +93,27 @@ def speak(*messages):
     return responses
 
 
+def test_a_client_that_stops_reading_ends_the_server_quietly():
+    with subprocess.Popen(
+        [sys.executable, "-m", "riktigrefactor", "mcp"],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        env=dict(os.environ, PYTHONPATH=str(Path(mcp_server.__file__).parents[1])),
+    ) as server:
+        assert server.stdin is not None
+        assert server.stdout is not None
+        assert server.stderr is not None
+        server.stdout.close()
+
+        ping = {"jsonrpc": "2.0", "id": 1, "method": "ping"}
+        server.stdin.write(json.dumps(ping).encode() + b"\n")
+        server.stdin.close()
+        errors = server.stderr.read()
+
+    assert (server.returncode, errors) == (0, b"")
+
+
 def result_of(message):
     [response] = speak(message)
     return response["result"]
