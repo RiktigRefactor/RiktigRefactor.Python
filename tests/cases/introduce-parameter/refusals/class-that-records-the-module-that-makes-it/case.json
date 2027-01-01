@@ -1,0 +1,11 @@
+{
+  "options": {
+    "newName": "point_class"
+  },
+  "refuse": "expression-not-extractable",
+  "spec": [
+    "Python §3.2 The standard type hierarchy",
+    "Python §6.3.4 Calls"
+  ],
+  "notes": "namedtuple records the module that calls it in the class, and pickle looks the class up there. The argument would run in main.py."
+}
