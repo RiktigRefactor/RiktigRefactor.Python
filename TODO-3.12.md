@@ -1,6 +1,6 @@
 # Once Python 3.12 is the minimum
 
-First, the probe for older targets: see [TODO.md](TODO.md#target-python).
+First, the probe for older targets: see [the plan](PLAN-probe.md).
 Code marked † is about the checked project's Python, so the probe must answer for it before it goes.
 
 ## Delete

@@ -2,25 +2,7 @@
 
 ## Target Python
 
-Run only on the last 4 minor versions (3.12 to 3.15 now), to use newer Python.
-For an older target, the engine runs on the newest of these that is installed, with a small probe on the target's Python.
-
-1. Move the rest of what depends on the target's version behind `Target` in [target_python.py](src/riktigrefactor/target_python.py):
-   - `STANDARD_LIBRARY_MODULES` in `standard_library.py`.
-     `source_files.py` and `enclosing_project.py` read it before there is a `Workspace`, so they need the target first.
-     Decide what a module that only the target, or only the running Python, has means there.
-   - Keywords, for checking a new name: the `keyword` entries of `NOT_MOVED_YET` in [test_only_the_target_knows_its_version.py](tests/test_only_the_target_knows_its_version.py).
-     Most check in a function that does not get the workspace.
-   - The tables in `names_looked_up.py` and `implicit_submodules.py`.
-   - Which code parses: `syntax_trees.parse` also gets pieces of code, such as types in strings, which a newer Python may accept and the target not.
-   - `simplify_constant_condition.py` evaluates literal conditions with the running Python, with warnings as errors; decide whether that needs the target.
-1. Let `Workspace.load` take the target.
-1. Write the probe, which shares the code of `Target`'s in-process answers, and passes on `RecursionError`.
-   - The process must live as long as the `Target`: descriptions of classes that no name leads to (such as C base classes) work only in it.
-   - `is_subclass` passes on the `TypeError` of `issubclass` (some protocols), annotations hold constants that JSON lacks (such as `bytes`), and `has_module` is about what is installed for the target.
-   - Measure the time per question, and batch them if slow.
-1. Compare verdicts with and without the probe, on one version, for all cases and the corpus.
-1. Raise the minimum, and do [the clean-ups](TODO-3.12.md) that this allows.
+Run only on the last 4 minor versions (3.12 to 3.15 now), to use newer Python, and check older projects through a probe: see [the plan](PLAN-probe.md).
 
 ## Behavior changes
 
