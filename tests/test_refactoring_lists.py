@@ -7,6 +7,7 @@ The status table of README.md is generated. Run with RIKTIG_WRITE_EXPECTED=1 to 
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path
 
 from riktigrefactor.commit_message import title_of
@@ -55,3 +56,25 @@ def test_the_readme_has_the_current_status_table():
     )
 
     assert embedded in readme, "Run `mise run mdsnippets`."
+
+
+def test_the_skill_has_each_refactoring_once_in_the_table_for_its_status():
+    skill = (REPOSITORY / "src/riktigrefactor/SKILL.md").read_text(encoding="utf-8")
+    after_stable_heading = skill.split("\n## Refactorings\n")[1]
+    stable, after_experimental_heading = after_stable_heading.split(
+        "\n## Experimental refactorings\n"
+    )
+    experimental = after_experimental_heading.split("\n### ")[0]
+
+    def names_in_rows(section: str) -> list[str]:
+        return sorted(re.findall(r"^\| `([a-z-]+)", section, re.MULTILINE))
+
+    def names_with_status(is_experimental: bool) -> list[str]:
+        return sorted(
+            refactoring.name
+            for refactoring in REFACTORINGS
+            if refactoring.is_experimental == is_experimental
+        )
+
+    assert names_in_rows(stable) == names_with_status(is_experimental=False)
+    assert names_in_rows(experimental) == names_with_status(is_experimental=True)
