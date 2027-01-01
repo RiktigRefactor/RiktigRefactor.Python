@@ -30,7 +30,7 @@ from riktigrefactor.workspace import Workspace
 
 
 class ReturnFromEachBranchCodes:
-    """The refusal codes of Return from Each Branch (see refusal-codes.md)."""
+    """The refusal codes of Return from Each Branch."""
 
     NOT_RETURNED_AFTER_IF = "not-returned-after-if"
     BRANCH_DOES_NOT_ASSIGN = "branch-does-not-assign"

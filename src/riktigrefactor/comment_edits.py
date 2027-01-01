@@ -29,7 +29,7 @@ TOOL_MAY_READ_COMMENT_WARNING = "tool-may-read-comment"
 
 
 class CommentCodes:
-    """The refusal codes of Change Comment and Remove Comment (see refusal-codes.md)."""
+    """The refusal codes of Change Comment and Remove Comment."""
 
     NOT_ONE_WHOLE_COMMENT = "not-one-whole-comment"
     NEW_TEXT_NOT_ONE_COMMENT = "new-text-not-one-comment"

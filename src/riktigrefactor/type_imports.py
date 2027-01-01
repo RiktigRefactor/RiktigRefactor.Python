@@ -62,7 +62,7 @@ _INDENTATION = "    "
 
 
 class TypeImportCodes:
-    """The refusal codes of `typeImports` (see refusal-codes.md)."""
+    """The refusal codes of `typeImports`."""
 
     TYPE_IMPORT_NOT_SUPPORTED = "type-import-not-supported"
     TYPE_IMPORT_NAME_TAKEN = "type-import-name-taken"

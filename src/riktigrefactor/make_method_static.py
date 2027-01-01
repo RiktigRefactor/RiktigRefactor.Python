@@ -67,7 +67,7 @@ _FUNCTION_NODES = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 
 class MakeMethodStaticCodes:
-    """The refusal codes of Make Method Static (see refusal-codes.md)."""
+    """The refusal codes of Make Method Static."""
 
     NOT_AN_INSTANCE_METHOD = "not-an-instance-method"
     RECEIVER_NAME_TAKEN = "receiver-name-taken"

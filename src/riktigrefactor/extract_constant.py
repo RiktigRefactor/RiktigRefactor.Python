@@ -77,7 +77,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class ExtractConstantCodes:
-    """The refusal codes of Extract Constant (see refusal-codes.md)."""
+    """The refusal codes of Extract Constant."""
 
     NOT_A_LITERAL = "not-a-literal"
     OCCURRENCE_NOT_EQUAL = "occurrence-not-equal"

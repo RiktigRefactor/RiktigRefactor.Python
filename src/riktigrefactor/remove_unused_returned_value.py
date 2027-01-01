@@ -57,7 +57,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class RemoveUnusedReturnedValueCodes:
-    """The refusal codes of Remove Unused Returned Value (see refusal-codes.md)."""
+    """The refusal codes of Remove Unused Returned Value."""
 
     NOT_A_RETURNED_VALUE = "not-a-returned-value"
     RETURNS_NOT_SUPPORTED = "returns-not-supported"

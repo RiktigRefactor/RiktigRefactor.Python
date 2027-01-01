@@ -52,7 +52,7 @@ _FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 
 
 class IntroduceEmptyConditionalCodes:
-    """The refusal codes of Introduce Empty Conditional (see refusal-codes.md)."""
+    """The refusal codes of Introduce Empty Conditional."""
 
     INVALID_CONDITION = "invalid-condition"
     STATEMENT_NOT_SUPPORTED = "statement-not-supported"

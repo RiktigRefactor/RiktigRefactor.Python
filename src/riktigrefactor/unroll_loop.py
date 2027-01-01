@@ -40,7 +40,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class UnrollLoopCodes:
-    """The refusal codes of Unroll Loop (see refusal-codes.md)."""
+    """The refusal codes of Unroll Loop."""
 
     NOT_A_FOR_LOOP = "not-a-for-loop"
     ITERABLE_NOT_LITERAL = "loop-iterable-not-literal"

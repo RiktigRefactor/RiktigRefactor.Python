@@ -121,7 +121,7 @@ _KINDS_OF_NAME_THAT_STAY_VALID_IN_ANOTHER_MODULE = {
 
 
 class MoveStaticMemberCodes:
-    """The refusal codes of Move Static Member (see refusal-codes.md)."""
+    """The refusal codes of Move Static Member."""
 
     NOT_A_STATIC_MEMBER = "not-a-static-member"
     TARGET_NOT_USABLE = "target-not-usable"

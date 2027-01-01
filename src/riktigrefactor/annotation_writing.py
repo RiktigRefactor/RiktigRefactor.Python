@@ -60,7 +60,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class AnnotationCodes:
-    """The refusal codes of the refactorings of annotations (see refusal-codes.md)."""
+    """The refusal codes of the refactorings of annotations."""
 
     NOT_ANNOTATABLE = "not-annotatable"
     ALREADY_ANNOTATED = "already-annotated"

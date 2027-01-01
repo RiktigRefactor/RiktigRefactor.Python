@@ -114,7 +114,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class Codes:
-    """The refusal codes of Extract Non-capturing Lambda / IIFE (see refusal-codes.md)."""
+    """The refusal codes of Extract Non-capturing Lambda / IIFE."""
 
     UNSUPPORTED_POSITION = "unsupported-position"
     NON_LOCAL_CONTROL_FLOW = "non-local-control-flow"

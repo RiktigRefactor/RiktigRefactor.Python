@@ -76,7 +76,7 @@ else:
 
 
 class OverrideCodes:
-    """The refusal codes of Add Override Marker (see refusal-codes.md)."""
+    """The refusal codes of Add Override Marker."""
 
     NOT_A_METHOD = "not-a-method"
     ALREADY_MARKED = "already-marked"

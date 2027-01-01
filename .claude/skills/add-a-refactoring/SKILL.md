@@ -18,7 +18,7 @@ Read the specification's `README.md`, `correctness-and-refusal-principles.md`, a
 - [ ] `protocol.py`: the request class and any option parsing.
 - [ ] `selection_pattern.py`: a new request class that takes a range goes in `check_selection_pattern`, or it fails at run time.
 - [ ] `__init__.py`: export the request like the others.
-- [ ] `explanations.py`: every new refusal or warning code, with its meaning and next steps, and the same row in `refusal-codes.md`; every new warning code also in `warning_kinds.py`.
+- [ ] `explanations.py`: every new refusal or warning code, with its meaning and next steps; every new warning code also in `warning_kinds.py`.
 
 A refactoring that adds an import statement asks what that loads and where it is found: `MarkerImport` in `override_marker_import.py` shows the checks, for a file of the workspace that hides a module that the import loads, code that asks what is loaded, `__path__`, and a file that runs as a script.
 

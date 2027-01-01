@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import ast
 import json
-import os
-import re
 from pathlib import Path
 
 import pytest
@@ -14,8 +12,6 @@ from riktigrefactor.cli import main
 from riktigrefactor.explanations import EXPLANATIONS, EXPLANATIONS_OF_BATCH, explain
 
 REPOSITORY = Path(__file__).resolve().parents[1]
-CODES_FILE = REPOSITORY / "refusal-codes.md"
-ROW = re.compile(r"^\| `([a-z0-9-]+)` \| (.*) \|$", re.MULTILINE)
 
 
 def codes_in_the_source():
@@ -64,24 +60,6 @@ def test_every_code_that_the_tool_can_return_has_an_explanation():
 
     assert codes - set(EXPLANATIONS) == set(), "explain these in explanations.py"
     assert set(EXPLANATIONS) - codes == set(), "no code returns these"
-
-
-def test_refusal_codes_file_lists_the_same_codes_and_meanings():
-    text = CODES_FILE.read_text(encoding="utf-8")
-
-    in_the_file = dict(ROW.findall(text))
-
-    expected = {code: entry.meaning for code, entry in EXPLANATIONS.items()}
-    if os.environ.get("RIKTIG_WRITE_EXPECTED"):
-        for code, meaning in expected.items():
-            row = f"| `{code}` | {meaning} |"
-            if code in in_the_file:
-                text = text.replace(f"| `{code}` | {in_the_file[code]} |", row)
-            else:
-                text += row + "\n"
-        CODES_FILE.write_text(text, encoding="utf-8")
-        in_the_file = dict(ROW.findall(text))
-    assert in_the_file == expected
 
 
 @pytest.mark.parametrize("code", sorted(EXPLANATIONS))

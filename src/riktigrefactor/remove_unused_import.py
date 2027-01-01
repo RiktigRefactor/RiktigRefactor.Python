@@ -76,7 +76,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class RemoveUnusedImportCodes:
-    """The refusal codes of Remove Unused Import (see refusal-codes.md)."""
+    """The refusal codes of Remove Unused Import."""
 
     NOT_A_MODULE_LEVEL_IMPORT = "not-a-module-level-import"
     IMPORT_IS_USED = "import-is-used"

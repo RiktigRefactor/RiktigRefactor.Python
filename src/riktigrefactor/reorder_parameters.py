@@ -87,7 +87,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class ReorderParametersCodes:
-    """The refusal codes of Reorder Parameters (see refusal-codes.md)."""
+    """The refusal codes of Reorder Parameters."""
 
     INVALID_ORDER = "invalid-order"
     NOT_A_FUNCTION = "not-a-function"

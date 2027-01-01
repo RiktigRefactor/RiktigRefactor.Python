@@ -41,7 +41,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class ReplaceParameterWithValueCodes:
-    """The refusal codes of Replace Parameter with Value (see refusal-codes.md)."""
+    """The refusal codes of Replace Parameter with Value."""
 
     NOT_A_PARAMETER = "not-a-parameter"
     PARAMETER_NOT_REMOVABLE = "parameter-not-removable"

@@ -22,7 +22,7 @@ from riktigrefactor.workspace import Workspace
 
 
 class ExtractGeneratorCodes:
-    """The refusal codes of Extract Generator, besides those of Extract Non-capturing Lambda / IIFE (see refusal-codes.md)."""
+    """The refusal codes of Extract Generator, besides those of Extract Non-capturing Lambda / IIFE."""
 
     NOT_STATEMENTS_OF_A_GENERATOR = "not-statements-of-a-generator"
     NO_YIELD_IN_SELECTION = "no-yield-in-selection"

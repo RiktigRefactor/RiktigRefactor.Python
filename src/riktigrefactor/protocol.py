@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
 
 class RefusalCodes:
-    """Codes shared by every refactoring; refusal-codes.md at the repository root is the source of truth."""
+    """Codes shared by every refactoring; explanations.py explains every code."""
 
     INTERNAL_VERIFICATION_FAILED = "internal-verification-failed"
     NO_SYMBOL = "no-symbol"

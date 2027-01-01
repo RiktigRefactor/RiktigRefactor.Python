@@ -81,7 +81,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class ConvertToInstanceMethodCodes:
-    """The refusal codes of Convert to Instance Method (see refusal-codes.md)."""
+    """The refusal codes of Convert to Instance Method."""
 
     NOT_A_MODULE_FUNCTION = "not-a-module-function"
     RECEIVER_NOT_FIRST_PARAMETER = "receiver-not-first-parameter"

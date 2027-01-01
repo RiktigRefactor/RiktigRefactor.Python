@@ -1,74 +1,38 @@
 # Change Comment and Remove Comment
 
-Replaces a comment with another one, or deletes it, and proves that the program stays the same.
-The range is exactly [one whole comment](#one-whole-comment).
-The tool makes no claim that the new text is true, or that the old comment was not needed.
-Both are [experimental](command-line.md#experimental-refactorings).
-See the [specification's page](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/refactorings/change-comment.md).
-
-## Before
-
-```python
-def widest(rows):
-    # get the rows
-    # and sort them
-
-    # sort rows by length
-    ordered = sorted(rows, key=len)
-    return ordered[-1]  # last one
-```
-
-## After
-
-Change Comment of the first comment to `# Ties keep their order.`, and Remove Comment of the other two:
-
-```python
-def widest(rows):
-    # Ties keep their order.
-
-    ordered = sorted(rows, key=len)
-    return ordered[-1]
-```
+Replaces or deletes a comment, and proves that the program stays the same.
+It makes no claim that the new text is true, or that the old comment was not needed.
 
 ## One whole comment
 
-- All comments on consecutive lines that start in the same column are one comment, where only the first may have code before it.
-  So comments after code on consecutive lines are separate.
-- A comment that [Python](#comments-that-python-reads) or [another tool](#comments-that-other-tools-read) reads is a comment of its own, so `# noqa` between two other lines makes three comments.
-- Lines that start with `#:`, which Sphinx reads as documentation, are one comment together, but not with ordinary ones.
+The range is exactly one whole comment, else the refusal shows it.
+
+- Comments on consecutive lines in the same column are one comment, where only the first may have code before it.
+- A comment that Python or a tool reads (below) is a comment of its own.
+- `#:` lines are one comment together.
 
 A docstring is not a comment.
-A range that covers less or more is refused (`not-one-whole-comment`), and the refusal shows the whole comment at its start.
-To drop only some lines, use Change Comment with all of it, and give the lines that stay.
-
-## Layout
-
-Change Comment puts the new text where the old comment was.
-Its further lines lose the indentation that they have in common, and start in the column of the comment.
-Line breaks become those of the file.
-
-Remove Comment deletes a comment after code with the whitespace before it, and one alone on its lines with those lines.
-Of the blank lines before and after it, only the larger group stays, and none at the start or the end of the file.
+To drop some lines, change the whole comment to the lines that stay.
+`--new-text -` reads the new text from stdin.
+Removing a comment also removes the space before it, or its lines, and surplus blank lines.
 
 ## Why it preserves behavior
 
-The tokens other than comments, with line ends and indentation, and the syntax tree must be the same before and after, or the refactoring refuses (`code-would-change`).
-What Python and those who start or compile the program read in comments must be the same too.
-A program that reads its own source, or depends on line numbers, can notice the edit ([limitations](limitations.md#what-a-program-can-observe-about-itself)).
+The other tokens and the syntax tree must be the same before and after.
+A program that reads its own source or line numbers can [notice](limitations.md#what-a-program-can-observe-about-itself).
 
 ## Comments that Python reads
 
-An edit is refused (`comment-read-by-language`) when the old or the new comment is one of these, or when it moves another one into or out of its place.
-An encoding declaration in effect must stay on its line.
+An edit is refused when the old or new comment is one of these, or when it moves one into or out of place.
 
-| Comment | Where | Source |
-|---|---|---|
-| `#!/usr/bin/env python3` | The first line | [Python on Unix](https://docs.python.org/3/using/unix.html#miscellaneous) |
-| `# -*- coding: utf-8 -*-` | The first line, or the second below a comment or a blank line | [Encoding declarations](https://docs.python.org/3/reference/lexical_analysis.html#encoding-declarations) |
-| `# /// script` to `# ///` | Anywhere, not indented | [Inline script metadata](https://packaging.python.org/en/latest/specifications/inline-script-metadata/) |
-| `# cython: boundscheck=False`, `# distutils: language=c++` | Anywhere, alone on the line | [Cython](https://cython.readthedocs.io/en/latest/src/userguide/source_files_and_compilation.html) |
-| `# nuitka-project: --mode=onefile` | Anywhere, alone on the line | [Nuitka](https://nuitka.net/user-documentation/user-manual.html) |
-| `# pythran export total(int)` | Anywhere, alone on the line | [Pythran](https://pythran.readthedocs.io/en/latest/MANUAL.html) |
+| Comment | Where |
+|---|---|
+| `#!/usr/bin/env python3` | The first line |
+| `# -*- coding: utf-8 -*-` | The first line, or the second below a comment or blank line |
+| `# /// script` to `# ///` | Anywhere, not indented |
+| `# cython: boundscheck=False`, `# distutils: language=c++` | Anywhere, alone on the line |
+| `# nuitka-project: --mode=onefile` | Anywhere, alone on the line |
+| `# pythran export total(int)` | Anywhere, alone on the line |
 
 ## Comments that other tools read
 
@@ -118,28 +82,10 @@ The tool does not know every such comment, so having no warning proves nothing.
 
 `# region` with a space is not recognized, since it is often the start of a sentence.
 
-## What is refused
+## Also refused
 
-See [refusal-codes.md](../refusal-codes.md) for the codes.
+- An empty or multi-comment new text, or one that would join a neighbor, or is the same as the old.
+- A comment in a t-string, or in an f-string with `=`, which can record source text.
+- Python would read other code, such as after a backslash on the line above.
 
-- The range is not exactly one whole comment (`not-one-whole-comment`).
-- The new text is empty, has a line that is no comment, or would not be one whole comment in the file, for example because it would join a comment beside it (`new-text-not-one-comment`).
-- The comment has the new text already (`comment-unchanged`).
-- The old or the new comment is one that [Python reads](#comments-that-python-reads) (`comment-read-by-language`).
-- The comment is in a t-string, or in an f-string that has `=` anywhere in its fields (`comment-text-recorded`).
-  Such a string can record the source text around the comment, and Python 3.12 and 3.13 leave comments out of it, so the syntax tree would not show every difference.
-- Python would read other code, such as after a backslash at the end of the line before the comment (`code-would-change`).
-
-## Commit message
-
-The [suggested message](command-line.md) starts with `. c`, for a change of comments only.
-It names the function or class directly below the comment, in the same column, or else the innermost one around it, or else the file.
-
-## Command
-
-```shell
-riktig-py change-comment --experimental --workspace . --file src/rows.py --selection-pattern '(# get the rows\n    # and sort them)' --new-text '# Ties keep their order.'
-riktig-py remove-comment --experimental --workspace . --file src/rows.py --selection-pattern '(# last one)'
-```
-
-`--new-text -` reads the new comment from stdin, as UTF-8, since not every shell can give an argument of several lines.
+The [commit message](command-line.md) starts with `. c`, and names the declaration below or around the comment, or the file.

@@ -34,7 +34,7 @@ _DEFAULT_STEP = "    "
 
 
 class ExpandElseIfCodes:
-    """The refusal codes of Expand Else-If (see refusal-codes.md)."""
+    """The refusal codes of Expand Else-If."""
 
     NOT_AN_ELIF = "not-an-elif"
     LAYOUT_NOT_SUPPORTED = "if-layout-not-supported"

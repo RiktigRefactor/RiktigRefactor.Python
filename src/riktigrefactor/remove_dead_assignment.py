@@ -26,7 +26,7 @@ from riktigrefactor.workspace import Workspace
 
 
 class RemoveDeadAssignmentCodes:
-    """The refusal codes of Remove Dead Assignment (see refusal-codes.md)."""
+    """The refusal codes of Remove Dead Assignment."""
 
     NOT_A_SIMPLE_ASSIGNMENT = "not-a-simple-assignment"
     VARIABLE_IS_USED = "variable-is-used"

@@ -48,7 +48,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class ReplaceConditionWithKnownValueCodes:
-    """The refusal codes of Replace Condition with Known Value (see refusal-codes.md)."""
+    """The refusal codes of Replace Condition with Known Value."""
 
     CONDITION_NOT_KNOWN = "condition-not-known"
     CONDITION_VALUE_IS_USED = "condition-value-is-used"

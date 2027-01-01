@@ -42,7 +42,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class SplitVariableCodes:
-    """The refusal codes of Split Variable (see refusal-codes.md)."""
+    """The refusal codes of Split Variable."""
 
     NOT_A_SIMPLE_ASSIGNMENT = "not-a-simple-assignment"
     INVALID_IDENTIFIER = NewLocalNameCodes.INVALID_IDENTIFIER

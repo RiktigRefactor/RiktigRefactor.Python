@@ -104,7 +104,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class ExtractVariableCodes:
-    """The refusal codes of Extract Variable (see refusal-codes.md)."""
+    """The refusal codes of Extract Variable."""
 
     INVALID_IDENTIFIER = NewLocalNameCodes.INVALID_IDENTIFIER
     NAME_ALREADY_USED = NewLocalNameCodes.NAME_ALREADY_USED

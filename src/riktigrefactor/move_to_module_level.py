@@ -48,7 +48,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class MoveToModuleLevelCodes:
-    """The refusal codes of Move to Module Level (see refusal-codes.md)."""
+    """The refusal codes of Move to Module Level."""
 
     NOT_A_NESTED_FUNCTION = "not-a-nested-function"
     FUNCTION_CAPTURES_VARIABLE = "function-captures-variable"

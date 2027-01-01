@@ -40,7 +40,7 @@ from riktigrefactor.workspace import SourceFile, Workspace
 
 
 class ChainExclusiveIfsCodes:
-    """The refusal codes of Chain Exclusive Ifs (see refusal-codes.md)."""
+    """The refusal codes of Chain Exclusive Ifs."""
 
     NOT_AN_IF_STATEMENT = "not-an-if-statement"
     NEXT_STATEMENT_NOT_IF = "next-statement-not-if"
