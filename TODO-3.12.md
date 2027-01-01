@@ -1,6 +1,6 @@
 # Once Python 3.12 is the minimum
 
-First, the probe for older targets: see [TODO.md](TODO.md#remaining-work).
+First, the probe for older targets: see [TODO.md](TODO.md#target-python).
 Code marked † is about the checked project's Python, so the probe must answer for it before it goes.
 
 ## Delete
@@ -11,7 +11,7 @@ Code marked † is about the checked project's Python, so the probe must answer 
 - `import_positions.py`
 - `strict_zip.py`: use `zip(strict=True)`
 - `string_enum.py`: use `enum.StrEnum`
-- `soft_keywords.py`: use `keyword.softkwlist`
+- `soft_keywords.py` †: use `keyword.softkwlist`
 
 ## Shrink
 
@@ -36,4 +36,4 @@ Code marked † is about the checked project's Python, so the probe must answer 
 ## Elsewhere
 
 - `requires-python`, CI jobs, `quick-check`, and tests for 3.5 to 3.11
-- `explicit-override`: see [TODO.md](TODO.md#remaining-work)
+- `explicit-override`: see [TODO.md](TODO.md#types)
