@@ -79,9 +79,7 @@ class _Changing:
         self.file = writing.file
 
     def assignment_to(self, node: ast.AST) -> ast.AnnAssign | None:
-        parent = self.context.parents.of(self.file, node)
-        while isinstance(parent, ast.Attribute):
-            node, parent = parent, self.context.parents.of(self.file, parent)
+        node, parent = self.writing.target_and_parent_of(node)
         if isinstance(parent, ast.AnnAssign) and parent.target is node:
             return parent
         if isinstance(parent, ast.Assign) and parent.targets == [node]:
@@ -91,17 +89,17 @@ class _Changing:
     def wanted_annotations(
         self, request: AnnotationRequest
     ) -> Iterator[tuple[Annotated, str]]:
-        if request.types:
-            yield from self.writing.wanted_annotations_by_name(request)
-        elif request.type is not None:
-            yield self.writing.target, request.type
-        else:
-            raise RefusalError(
-                AnnotationCodes.TYPE_NOT_CERTAIN,
-                "No type is given.",
-                self.writing.location(self.writing.target),
-                f"Give the type. {THE_TYPE_IS_NOT_CHECKED}",
-            )
+        yield from self.writing.wanted_annotations_of(
+            request, self._refuse_without_type
+        )
+
+    def _refuse_without_type(self) -> str:
+        raise RefusalError(
+            AnnotationCodes.TYPE_NOT_CERTAIN,
+            "No type is given.",
+            self.writing.location(self.writing.target),
+            f"Give the type. {THE_TYPE_IS_NOT_CHECKED}",
+        )
 
     # ---- whether it has one that can change ----------------------------------------------------------------------
 
