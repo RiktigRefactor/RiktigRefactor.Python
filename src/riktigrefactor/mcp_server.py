@@ -205,5 +205,7 @@ def serve_standard_streams() -> None:
     try:
         serve(sys.stdin.buffer, protocol)
         protocol.close()
-    except BrokenPipeError:
-        pass
+    except OSError:
+        # The client closed the output, which Windows does not report as a `BrokenPipeError`.
+        # Python flushes the stream again when it finalizes it, which would fail again.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), protocol.fileno())
