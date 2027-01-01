@@ -20,7 +20,7 @@ For an older target, the engine runs on the newest of these that is installed, w
    - `is_subclass` passes on the `TypeError` of `issubclass` (some protocols), annotations hold constants that JSON lacks (such as `bytes`), and `has_module` is about what is installed for the target.
    - Measure the time per question, and batch them if slow.
 1. Compare verdicts with and without the probe, on one version, for all cases and the corpus.
-1. Raise the minimum, and delete `npm/older_python*.py` and the syntax tree repairs for older versions.
+1. Raise the minimum, and do [the clean-ups](TODO-3.12.md) that this allows.
 
 ## Behavior changes
 
