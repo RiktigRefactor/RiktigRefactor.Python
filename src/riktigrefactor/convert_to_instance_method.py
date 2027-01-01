@@ -25,6 +25,10 @@ from riktigrefactor.closed_classes import (
     why_class_definition_is_not_closed,
 )
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
+from riktigrefactor.function_definitions import (
+    has_decorator_or_annotation,
+    has_only_constant_defaults,
+)
 from riktigrefactor.imports_of_another_file import check_no_import_only_may_mean
 from riktigrefactor.instance_attributes import find_dynamic_attribute_access
 from riktigrefactor.matching_nodes import MatchingNodes
@@ -213,24 +217,8 @@ def _check_receiver_is_first_parameter(
 def _check_definition_behaves_the_same_in_a_class(
     file: SourceFile, function: ast.FunctionDef, location: Location
 ) -> None:
-    arguments = function.args
-    all_arguments = [
-        *arguments.posonlyargs,
-        *arguments.args,
-        *arguments.kwonlyargs,
-        arguments.vararg,
-        arguments.kwarg,
-    ]
-    defaults = [
-        *arguments.defaults,
-        *(d for d in arguments.kw_defaults if d is not None),
-    ]
-    if (
-        function.decorator_list
-        or getattr(function, "type_params", None)
-        or function.returns is not None
-        or any(a is not None and a.annotation is not None for a in all_arguments)
-        or not all(isinstance(default, ast.Constant) for default in defaults)
+    if has_decorator_or_annotation(function) or not has_only_constant_defaults(
+        function.args
     ):
         raise _refuse(
             ConvertToInstanceMethodCodes.DEFINITION_CHANGES_IN_CLASS,

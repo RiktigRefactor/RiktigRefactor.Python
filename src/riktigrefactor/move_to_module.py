@@ -19,6 +19,10 @@ from riktigrefactor.dynamic_access import (
     find_uses_of_the_spelling_outside_the_binding_model,
     uses_of_sys_modules,
 )
+from riktigrefactor.function_definitions import (
+    has_decorator_or_annotation,
+    has_only_constant_defaults,
+)
 from riktigrefactor.imported_files import files_imported_by, modules_named_by
 from riktigrefactor.imports_of_another_file import (
     why_a_new_import_in_the_file_may_fail,
@@ -290,27 +294,8 @@ class _Move:
 
     def _check_definition(self) -> None:
         function = self.function
-        arguments = function.args
-        every_argument = [
-            *arguments.posonlyargs,
-            *arguments.args,
-            *arguments.kwonlyargs,
-            arguments.vararg,
-            arguments.kwarg,
-        ]
-        defaults = [
-            *arguments.defaults,
-            *(default for default in arguments.kw_defaults if default is not None),
-        ]
-        if (
-            function.decorator_list
-            or getattr(function, "type_params", None)
-            or function.returns is not None
-            or any(
-                argument is not None and argument.annotation is not None
-                for argument in every_argument
-            )
-            or not all(isinstance(default, ast.Constant) for default in defaults)
+        if has_decorator_or_annotation(function) or not has_only_constant_defaults(
+            function.args
         ):
             raise self.refuse(
                 MoveToModuleCodes.DEFINITION_TIME_BEHAVIOR,
