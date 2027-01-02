@@ -27,6 +27,7 @@ from riktigrefactor.override_markers import (
 from riktigrefactor.python_version import directories_around, versions_declared
 from riktigrefactor.semantics import OccurrenceRole
 from riktigrefactor.source_files import parts_of, with_parents
+from riktigrefactor.spelled_names import words_of_code_in
 from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.workspace import SourceFile
 
@@ -359,7 +360,7 @@ class ImportFromModuleOfTheWorkspace:
             place += tuple(rest.split("."))
         if place != parts_of(self.module_file.path):
             return "the directories do not match the names"
-        if "__package__" not in self.file.text and any(
+        if not self._code_uses_dunder_package() and any(
             isinstance(statement, ast.ImportFrom) and statement.level >= levels
             for statement in self.header
         ):
@@ -377,7 +378,7 @@ class ImportFromModuleOfTheWorkspace:
         if "." not in self.file.module_name and not self.file.is_package_initializer:
             return f"{path} is in no package"
         if (
-            "__package__" in self.file.text
+            self._code_uses_dunder_package()
             or self.file.text.startswith("#!")
             or may_be_a_script(workspace, self.file)
         ):
@@ -393,6 +394,9 @@ class ImportFromModuleOfTheWorkspace:
                 for module in sorted(other & around):
                     return f"{importer} may import {module} by the name {name}"
         return None
+
+    def _code_uses_dunder_package(self) -> bool:
+        return "__package__" in words_of_code_in(self.context.workspace, self.file)
 
     def _file_that_names_the_path(self) -> str | None:
         """A string with the name of the file, as in `subprocess.run([sys.executable, "shop/report.py"])`."""

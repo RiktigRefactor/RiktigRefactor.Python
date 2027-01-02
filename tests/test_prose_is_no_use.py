@@ -5,6 +5,7 @@ import textwrap
 import pytest
 from semantics_helpers import analyze_files
 
+from riktigrefactor.agreed_marker import may_be_a_script
 from riktigrefactor.protocol import Position, RenameRequest, Success
 from riktigrefactor.rename import rename
 from riktigrefactor.semantics import Symbol, SymbolKind
@@ -64,3 +65,23 @@ def test_loading_a_submodule_by_its_name(other_code, may_be_the_submodule):
     assert (
         "shop.rates" in {symbol.module for symbol in possible}
     ) == may_be_the_submodule
+
+
+@pytest.mark.parametrize(
+    ("other_code", "is_a_script"),
+    [
+        ("# not with __package__", False),
+        ("__package__ = 'shop'", True),
+    ],
+)
+def test_a_module_with_a_relative_import_that_sets_its_package(other_code, is_a_script):
+    workspace = Workspace.from_texts(
+        "/project",
+        {
+            "shop/__init__.py": "",
+            "shop/prices.py": "",
+            "shop/report.py": f"{other_code}\nfrom . import prices\n",
+        },
+    )
+    report = workspace.file("shop/report.py")
+    assert may_be_a_script(workspace, report) == is_a_script
