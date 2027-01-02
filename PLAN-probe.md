@@ -9,6 +9,8 @@ Goal: use newer Python in our own code, without dropping the projects on older v
 - A project on an older version is checked by an engine on the newest of the 4 that is installed.
   A small probe runs on the project's Python and answers what depends on it.
   If none of the 4 is installed, refuse and say how to install one.
+- `RIKTIG_PYTHON` names only the project's Python.
+  The engine's Python is found by its version, also by the npm launcher, which today tries nothing else when `RIKTIG_PYTHON` is set.
 - The same refactorings are supported on all versions of Python.
 - Direct runs and the probe share the code that answers, so that they cannot drift apart.
   That code must run on Python 3.5 without the converter in `npm/`, so it stays in old-style Python: type comments, no f-strings.
@@ -18,7 +20,7 @@ Goal: use newer Python in our own code, without dropping the projects on older v
 ## Steps
 
 Each step is one or more small pull requests.
-Steps 1 to 3 do not change what users see.
+Steps 1 to 4 do not change what users see; step 5 changes everything at once, with no fallback to a direct run and no release in between.
 
 ### 1. Move the remaining lookups behind `Target`
 
@@ -54,7 +56,10 @@ In the prototype, the last four changed only refusal codes and messages.
 - Annotations hold constants that JSON lacks, such as `bytes`.
 - `has_module` is about what is installed for the project.
 
-### 4. Use the probe for projects on 3.11 and older
+### 4. Compare the probe with direct runs
+
+A hidden setting turns the probe on.
+Do this before deleting anything, as the direct runs on old versions are the best check of the probe's answers.
 
 Done when:
 
@@ -63,11 +68,16 @@ Done when:
 - The same holds on Windows, through the MCP server, and for projects with installed packages, none of which the prototype tried.
 - The handwritten programs of the prototype are test cases.
 
-Then update [the Python version](docs/command-line.md#the-python-version) in the docs, and [Standalone](https://github.com/RiktigRefactor/RiktigRefactor.Spec/blob/main/correctness-and-refusal-principles.md#standalone) in the specification.
+### 5. Switch to the probe and raise the minimum to 3.12
 
-### 5. Raise the minimum to 3.12
+In one release:
 
-Do [the clean-ups](TODO-3.12.md) that this allows, and start using the newer syntax.
+- Use the probe for projects on 3.11 and older, and remove the hidden setting.
+- Find the engine's Python by its version, in the npm launcher too.
+- Raise `requires-python` to 3.12, and do [the clean-ups](TODO-3.12.md) that this allows, such as deleting the converter in `npm/`.
+- Update [the Python version](docs/command-line.md#the-python-version) and the install instructions in the docs, and [Standalone](https://github.com/RiktigRefactor/RiktigRefactor.Spec/blob/main/correctness-and-refusal-principles.md#standalone) in the specification.
+
+Then start using the newer syntax.
 From then on, users on 3.11 and older need a newer Python as well, to run the engine.
 Until then, the code must still run on 3.7, and on 3.5 through the converter.
 
