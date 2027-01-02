@@ -14,9 +14,7 @@ from riktigrefactor.selection_pattern import check_location_pattern, locate_by_p
 from riktigrefactor.time_limited_matching import spans_found
 from riktigrefactor.workspace import Workspace
 
-PROGRAM = (
-    "def f():\n" + "".join(f"    x{i} = {i}\n" for i in range(40)) + "\n\nf()\n"
-)
+PROGRAM = "def f():\n" + "".join(f"    x{i} = {i}\n" for i in range(40)) + "\n\nf()\n"
 SLOW = "(    x0 = 0\\n(?:    .*\\n)+?    nothing\\n)"
 LONE_SURROGATE = chr(0xD800)
 
