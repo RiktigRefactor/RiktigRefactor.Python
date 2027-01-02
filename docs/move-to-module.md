@@ -21,7 +21,7 @@ A file stops importing a module, or newly imports one, only when that cannot cha
 ## What is refused
 
 - A method, nested, decorated, annotated, or generic function, or non-constant defaults.
-- A body that uses a global that its module defines (move that first, or pass it in), `globals`, `f_globals`, its frame, logging, or warnings, or creates functions or classes.
+- A body that uses a global that its module defines (move that first, or pass it in), `globals`, `f_globals`, its frame, the file of a frame (`f_code`, `co_filename`), logging, or warnings, or creates functions or classes.
 - A body using an import that the target cannot copy safely: the name is taken there, a relative import from another package, an import after the function or with effects, or one that leads back to the source, target, or a user.
 - A body using a builtin that code may set, or a star import may bind, on either module.
 - A use other than a call by a name that its file defines or imports, such as `module.name()`.
