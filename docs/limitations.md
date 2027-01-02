@@ -134,7 +134,7 @@ This applies to every refactoring that checks for code using a module-level name
 - A module that is used as a value (`for m in [lib]`), imported in a class body, or bound by only one of several imports is refused only where the workspace uses the old or new name on an object that the tool does not know, or as a string.
 - `lib.f` is refused where `lib` may be the module or something else: a global of a package with the name of an imported submodule, a package with `__getattr__` whose submodule is not imported first, and a name that a star import may also bind.
 - A global of a package's `__init__` whose old or new name is also an entry of the package's directory, or is imported from below it, is refused (`binding-would-change`).
-  Where any file mentions `__path__`, every name counts.
+  Where any code uses `__path__`, or `submodule_search_locations`, every name counts.
 - A name that is bound in a class body and also read there, such as `x = x + 1` when `x` is also global, is refused.
 - Module globals can be rebound from outside (`lib.f = ...`, `setattr(lib, ...)`, `globals()[...] = ...`): a parameter of such a function that is passed by keyword is refused.
 - Parameters of methods, lambdas, decorated functions, and functions used as values are accepted only when no keyword argument with the old or the new name, and no `**` call, exists in the workspace (unless `allowKwargsAccess` is given).

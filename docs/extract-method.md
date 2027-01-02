@@ -34,7 +34,7 @@ It has no annotations or type parameters, so a selection that uses a type parame
 `--new-name` must be new to the module in every way the tool can see; the tool never picks another.
 
 - An NFKC identifier that is not a keyword, soft keyword, dunder, or builtin.
-- Not used anywhere in the file, read from the module by another file, a submodule (any entry of the package's directory, or any name where the workspace mentions `__path__`), or looked up by unittest or a build file.
+- Not used anywhere in the file, read from the module by another file, a submodule (any entry of the package's directory, or any name where code uses `__path__`), or looked up by unittest or a build file.
 - Not bound by a [star import](#star-imports).
 - Nothing can reach it by its spelling: through the module's namespace, frames, `eval`, a module used as a value, a string, a doctest, or pickle data.
 

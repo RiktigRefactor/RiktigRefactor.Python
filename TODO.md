@@ -121,9 +121,9 @@ General:
   - Extract IIFE: every module variable that any annotation or type string names.
 - One unparsable (Python 2) file stops every refactoring (`file-not-parseable`); only Remove Unused Import has `--exclude`.
   This refuses all of this repo under Python 3.13, for the t-string in `tests/cases/change-comment/refusals/in-a-t-string/input/main.py`.
-- Adding or renaming a module-level name is refused for every name of a module where any file mentions `__path__` (as plugin loaders using `pkgutil.iter_modules` do), and for a name that a data file of the package starts with (`rates.txt`).
+- Adding or renaming a module-level name is refused for every name of a module where any code uses `__path__` (as plugin loaders using `pkgutil.iter_modules` do), and for a name that a data file of the package starts with (`rates.txt`).
   Distinguish reads of `__path__` from changes, and modules from data files.
-  On this repo, which mentions `__path__`, Extract Method refuses every new name (`function-name-taken`).
+  On this repo, whose test cases change `__path__`, Extract Method refuses every new name (`function-name-taken`).
 - A workspace with `__main__.py` is refused as part of a project when a repository file outside it says `import __main__`.
 - An import by a name that means nothing from the root (`from shop import Order` for `backend/shop.py`) is refused where it would change; follow it when only one file and no installed module has the name.
 - Refuse cleanly when the repo uses a language version the analyzer cannot parse, or lacks a needed build tool.

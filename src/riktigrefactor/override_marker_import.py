@@ -41,7 +41,7 @@ from riktigrefactor.module_import_effects import (
     may_read_attribute,
     module_imported_from,
     names_of_submodules,
-    workspace_mentions_the_path_of_a_package,
+    code_may_change_the_path_of_a_package,
 )
 from riktigrefactor.modules_loaded_with_typing import MODULES_LOADED_BY
 from riktigrefactor.name_locations import words_in_text
@@ -144,7 +144,7 @@ def _from_the_workspace(
     context: AnalyzedWorkspace, file: SourceFile, agreed: AgreedMarker
 ) -> MarkerSource:
     workspace = context.workspace
-    if workspace_mentions_the_path_of_a_package(workspace):
+    if code_may_change_the_path_of_a_package(workspace):
         raise ImportMayFailError(
             "code names __path__ or submodule_search_locations, which decides where the modules of a package are found, so the import may find "
             "another file"

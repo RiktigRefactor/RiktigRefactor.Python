@@ -280,7 +280,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ("Give an ordinary identifier that is not a keyword.",),
     ),
     "function-name-taken": Explanation(
-        "Extract Method: the module cannot have a new function with the name: a builtin has it, the file uses it anywhere (also as an attribute or keyword, or in a string that reads as code and spells it in any way, such as a string annotation), another file reads it from the module (in any spelling with the same NFKC form), a submodule has it or may have it (an entry of the package's directory with the name, such as a directory of data files, or any name where the workspace mentions `__path__`), or code may set it on the module.",
+        "Extract Method: the module cannot have a new function with the name: a builtin has it, the file uses it anywhere (also as an attribute or keyword, or in a string that reads as code and spells it in any way, such as a string annotation), another file reads it from the module (in any spelling with the same NFKC form), a submodule has it or may have it (an entry of the package's directory with the name, such as a directory of data files, or any name where code uses `__path__`), or code may set it on the module.",
         ("Give another name that the file and its importers do not use.",),
     ),
     "function-name-has-a-role": Explanation(
