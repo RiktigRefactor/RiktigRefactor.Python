@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from textwrap import dedent
 
 import pytest
@@ -98,6 +99,8 @@ def _what_may_see_the_variable(directory, variable):
 @pytest.mark.parametrize("name", PROGRAMS_THAT_SEE_THE_VARIABLE)
 def test_code_that_may_see_the_variable_is_found(name, tmp_path):
     program = PROGRAMS_THAT_SEE_THE_VARIABLE[name]
+    if ":=" in program and sys.version_info < (3, 8):
+        pytest.skip("Python 3.7 has no assignment expressions")
     write_tree(tmp_path / "before", _tree(program, "value"))
     write_tree(tmp_path / "renamed", _tree(program, "amount"))
     outcome = run_program(tmp_path / "before")
