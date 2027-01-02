@@ -87,7 +87,7 @@ from riktigrefactor.source_statements import (
 )
 from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.strings_as_types import check_no_string_names_as_a_type
-from riktigrefactor.suspect_calls import suspect_used_by
+from riktigrefactor.suspect_calls import may_use_a_stored_suspect, suspect_used_by
 from riktigrefactor.target_python import DoesNotCompileError
 from riktigrefactor.uses_of_paths import SuspectPaths
 from riktigrefactor.visible_outside import warnings_about
@@ -132,6 +132,9 @@ _LOGGING_METHOD_NAMES = frozenset(
 _FUNCTIONS_THAT_RECORD_THE_MODULE = SuspectPaths(
     "warnings.warn",
     *(f"logging.{name}" for name in _LOGGING_METHOD_NAMES),
+)
+_METHODS_THAT_RECORD_THE_MODULE = SuspectPaths(
+    *(f"*.{name}" for name in _LOGGING_METHOD_NAMES)
 )
 
 
@@ -327,6 +330,9 @@ class _Move:
             may_log = isinstance(node, ast.Call) and (
                 getattr(node.func, "attr", getattr(node.func, "id", None))
                 in _LOGGING_METHOD_NAMES
+            )
+            may_log = may_log or may_use_a_stored_suspect(
+                self.context, self.source, node, _METHODS_THAT_RECORD_THE_MODULE
             )
             if may_log or suspect_used_by(
                 self.context, self.source, node, _FUNCTIONS_THAT_RECORD_THE_MODULE
