@@ -585,12 +585,12 @@ def names_of_standard_base(
     )
 
 
-WORDS_THAT_CHANGE_WHAT_UNITTEST_FINDS = (
+WORDS_THAT_CHANGE_WHAT_UNITTEST_FINDS = {
     "findTestCases",
     "getTestCaseNames",
     "makeSuite",
     "testMethodPrefix",
-)
+}
 
 
 def is_test_case(target: Target, base: StandardObject) -> bool:

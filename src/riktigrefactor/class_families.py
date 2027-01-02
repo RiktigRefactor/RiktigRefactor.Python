@@ -57,6 +57,7 @@ from riktigrefactor.semantics import (
     SymbolKind,
     is_dunder_name,
 )
+from riktigrefactor.spelled_names import words_of_code
 from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.standard_object import StandardObject
 from riktigrefactor.strings_as_types import (
@@ -388,10 +389,8 @@ class ClassFamilies:
         return None
 
     def _chooses_tests_by_another_prefix(self) -> bool:
-        return any(
-            word in file.text
-            for file in self.context.workspace.files.values()
-            for word in WORDS_THAT_CHANGE_WHAT_UNITTEST_FINDS
+        return not WORDS_THAT_CHANGE_WHAT_UNITTEST_FINDS.isdisjoint(
+            words_of_code(self.context.workspace)
         )
 
     def _may_be_any_class(self, file: SourceFile, base: ast.expr) -> bool:

@@ -38,10 +38,10 @@ from riktigrefactor.marker_modules import (
     modules_loaded_by_the_module_of_a_marker,
 )
 from riktigrefactor.module_import_effects import (
+    code_may_change_the_path_of_a_package,
     may_read_attribute,
     module_imported_from,
     names_of_submodules,
-    code_may_change_the_path_of_a_package,
 )
 from riktigrefactor.modules_loaded_with_typing import MODULES_LOADED_BY
 from riktigrefactor.name_locations import words_in_text
