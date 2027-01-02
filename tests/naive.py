@@ -53,7 +53,6 @@ from riktigrefactor.protocol import (
     RemoveCommentRequest,
     RemoveDeadAssignmentRequest,
     RemoveEmptyConditionalRequest,
-    RemoveUnusedImportRequest,
     RemoveUnusedReturnedValueRequest,
     RenameRequest,
     ReorderParametersRequest,
@@ -1105,16 +1104,6 @@ def _edits_overlap(first: TextEdit, second: TextEdit) -> bool:
         and first.start < second.end
         and second.start < first.end
     )
-
-
-def naive_remove_unused_import(
-    workspace: Workspace, request: RemoveUnusedImportRequest
-) -> dict[str, str]:
-    """Deletes the whole line at the cursor, checking nothing."""
-    file = workspace.file(request.file)
-    lines = file.text.splitlines(keepends=True)
-    del lines[request.position.line - 1]
-    return {file.path: "".join(lines)}
 
 
 def naive_introduce_guard_clause(

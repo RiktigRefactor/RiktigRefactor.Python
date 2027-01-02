@@ -99,7 +99,6 @@ def test_a_good_workspace_in_a_git_repository(tmp_path, project):
       change-type-annotation [experimental]
       unroll-loop [experimental]
       simplify-constant-condition [experimental]
-      remove-unused-import [experimental]
       introduce-guard-clause [experimental]
       split-and-condition [experimental]
       join-nested-ifs [experimental]

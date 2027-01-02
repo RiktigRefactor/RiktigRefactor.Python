@@ -1,8 +1,0 @@
-{
-  "refuse": "unsupported-encoding",
-  "naiveShouldFail": true,
-  "spec": [
-    "Python §2.1.4 Encoding declarations"
-  ],
-  "notes": "Without the import, the comment is on the second line, where Python takes it for a declaration."
-}

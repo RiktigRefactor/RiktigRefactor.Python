@@ -479,7 +479,6 @@ _SUBJECTS: dict[str, Callable[[_Names], str]] = {
     "simplify-constant-condition": lambda n: (
         f"Simplify Constant Condition{n.in_enclosing()}"
     ),
-    "remove-unused-import": lambda n: f"Remove Unused Import `{n.symbol_spelling()}`",
     "introduce-guard-clause": lambda n: f"Introduce Guard Clause{n.in_enclosing()}",
     "split-and-condition": lambda n: f"Split And-Condition{n.in_enclosing()}",
     "join-nested-ifs": lambda n: f"Join Nested Ifs{n.in_enclosing()}",

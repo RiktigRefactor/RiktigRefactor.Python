@@ -85,9 +85,9 @@ def test_the_refusal_comes_before_the_workspace_is_read(project, capsys):
 
 
 def test_the_request_as_json_has_the_option():
-    refactoring = REFACTORINGS_BY_NAME["remove-unused-import"]
+    refactoring = REFACTORINGS_BY_NAME["convert-to-instance-method"]
     location = Location("app.py", Position(1, 5), Position(1, 5))
-    options = {"exclude": ["build"], "experimental": True}
+    options = {"receiver": "order", "experimental": True}
     request = refactoring.request_from_protocol(location, options)
     assert request.to_json("/project")["options"] == options
 

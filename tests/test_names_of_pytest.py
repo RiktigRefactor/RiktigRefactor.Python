@@ -1,4 +1,4 @@
-"""The warning that pytest finds, or stops finding, what Rename or Remove Unused Import changes."""
+"""The warning that pytest finds, or stops finding, what Rename changes."""
 
 import pytest
 
@@ -137,16 +137,6 @@ def test_renaming_a_parameter_that_pytest_passes_is_reported(text):
 
 def test_a_parameter_of_a_helper_is_not_reported():
     assert rename("def total(db):\n    return db\n", "db)", "base") == []
-
-
-def test_removing_the_import_of_a_fixture_is_reported():
-    files = {
-        "conftest.py": "import fixtures\nfrom fixtures import price\n",
-        "fixtures.py": "import pytest\n\n\n@pytest.fixture\ndef price():\n    return 2\n",
-    }
-    assert messages(files, "remove-unused-import", {}, "price") == [
-        "pytest will no longer find price in conftest.py by its name, as a fixture."
-    ]
 
 
 @pytest.mark.parametrize(

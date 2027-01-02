@@ -703,32 +703,6 @@ import builtins
 def total():
     return 5
 builtins.total = total
-#### remove_imports
-> remove-unused-import --at 1:29
-> remove-unused-import --at 1:43
-> remove-unused-import --at 2:22
-> remove-unused-import --at 3:8
-> remove-unused-import --at 5:26
---- main.py
-from builtins import len as size, print as p
-from builtins import object
-import builtins
-def f():
-    from builtins import getattr
-    return 1
-print(f())
-#### remove_import_hiding
-> remove-unused-import --at 2:22
-> remove-unused-import --file lib.py --at 1:29
---- main.py
-import lib
-from builtins import len
-print(lib.f())
---- lib.py
-from builtins import len as size
-import sys
-def f():
-    return hasattr(sys.modules["lib"], "si" + "ze")
 #### inline_alias
 > inline-function --at 4:16
 --- main.py

@@ -229,13 +229,10 @@ This applies to every refactoring that checks for code using a module-level name
 - Whether a new module would hide an installed one is checked in the environment that runs riktig-py, which may not be the program's.
 - With `allowImportChanges`, a module's code can run earlier, later, or not at all.
 
-## Remove Unused Import
+## Unused imports
 
-- An import in `if TYPE_CHECKING:` is taken never to run; code outside the workspace that sets `typing.TYPE_CHECKING` (as some documentation tools do) is not seen.
-- Not importing a module leaves out writing its `__pycache__` file.
-  The name of a workspace module is taken to mean the workspace file, not another module on `sys.path`.
-- An excluded file that reaches the module without an import statement, such as through `exec` or `importlib`, is not detected.
-- What is assumed about [module objects from strings](#module-objects-from-strings) also applies to `sys.modules` here.
+There is no refactoring that removes an unused import, because an import can run any code, so not running it can change what the program does.
+`ruff check --select F401 --fix` removes them, without proving that it is safe.
 
 ## Conditionals
 

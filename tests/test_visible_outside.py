@@ -87,7 +87,6 @@ class Order:
         ("make-method-static", CLASS, {}, (11, 9), "app.Order.total"),
         ("move-static-member", CLASS, {"target": "Settings"}, (6, 5), "app.Order.RATE"),
         ("convert-to-instance-method", METHOD_TO_BE, {"receiver": "order"}, (1, 5), "app.total"),
-        ("remove-unused-import", "import json\n\nx = 1\n", {}, (1, 8), "app.json"),
     ],
 )  # fmt: skip
 def test_a_public_declaration_that_changes_has_one_warning(

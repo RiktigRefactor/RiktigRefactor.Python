@@ -759,30 +759,6 @@ EXPLANATIONS: dict[str, Explanation] = {
         ("Give another new name that nothing near the uses already has.",),
         "# Refused: rename `total` to `price`, which the function already uses.\ndef f(price):\n    total = price * 2\n    return total\n# Choose a name that the function does not use, such as `doubled`.\n",
     ),
-    "not-a-module-level-import": Explanation(
-        "Remove Unused Import: the cursor is not on a name bound by an import statement directly in the module, in `if TYPE_CHECKING:` directly in the module, or in a function (not in a class body), or it is `from __future__`.",
-        (
-            "Put the cursor on a name that an `import` statement binds directly in a module or function.",
-        ),
-    ),
-    "import-is-used": Explanation(
-        "Remove Unused Import: the name is used or may be reached through the module, or something finds it in the module by its name or kind (`setUpModule`, a subclass of `unittest.TestCase`, or an entry point), or the file is a package `__init__.py`.",
-        ("Keep the import.",),
-    ),
-    "import-may-have-effects": Explanation(
-        "Remove Unused Import: not running the import could change behavior: a module might not run, or an `ImportError` might not be raised.",
-        (
-            "Keep the import, or remove it by hand only when the user knows the module has no effects.",
-        ),
-    ),
-    "import-layout-not-supported": Explanation(
-        "Remove Unused Import: removing the import would make the next string a docstring, or leave a block empty.",
-        ("Leave the import, or put it where removing it leaves valid code.",),
-    ),
-    "excluded-file-imports-workspace": Explanation(
-        "Remove Unused Import: a file given with `exclude` imports a module of the workspace, so it is not a separate program.",
-        ("Remove that path from `exclude`.",),
-    ),
     "not-an-if-statement": Explanation(
         "Introduce Guard Clause and Consolidate Duplicate Conditional Fragments: the cursor is not on the `if` of an `if` statement. Simplify Constant Condition: the cursor is not on the header of an `if` statement or an `elif` clause. Chain Exclusive Ifs: the cursor is not on the header of an `if` statement, or is on an `elif` clause. Remove Empty Conditional: the cursor is not on the `if`, `elif`, or `else` of an `if` statement.",
         ("Put the cursor on the `if` keyword.",),
@@ -1004,7 +980,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ),
     ),
     "dynamic-access-possible": Explanation(
-        'Extract Method (the new name, also spelled by code in a string of another file, such as `"sys.modules[\'lib\'].name"`, or with the module in one string, or in bytes, as pickle data does), Remove Unused Import, Replace Duplicate Function, Move to Module, Extract Object from Arguments, Rename, Move to Module Level, Remove Dead Assignment, Inline Variable, Return from Each Branch, Replace Parameter with Value, Remove Unused Returned Value, Convert to Instance Method, Make Method Static, Move Static Member, Extract Constant, Extract Variable, Inline Function, Chain Exclusive Ifs, Introduce Empty Conditional, Remove Empty Conditional, and Replace Condition with Known Value: `eval`, `exec`, `compile`, `locals`, `vars`, `globals`, `from m import *`, `getattr` and its relatives with the old or the new name, frames (for a variable or parameter: anything that can give a frame, a traceback, or the cells of a closure, such as `inspect.stack`, `__traceback__`, or `inspect.getclosurevars`), `import __main__`, `dir()`, or `module.__dict__` may use the name by its spelling; for Rename and Move Static Member also a path in a string (`mock.patch("lib.describe")`, `"lib:describe"`) a format field (`"{0.describe}".format(lib)`), code in a string (doctests, `timeit`, `cProfile.run`, `exec`, `-c`, the `input` of a process), a script without a suffix that mentions the name, or a module made from a file (`module_from_spec`), and for Rename an attribute of a name that may or may not be the module, a module that is used as a value, or that other code replaces (`pkg.lib = fake`, `patch("pkg.lib")`). Unroll Loop: `range` might not be the builtin, because of a star import, a submodule named `range`, code that may set the module\'s globals, or a use of the `builtins` module or `__builtins__`. Reorder Parameters: any of these may use the function by its spelling or see the order of its parameters, a string has a call of it, or data for `pickle` names it.',
+        'Extract Method (the new name, also spelled by code in a string of another file, such as `"sys.modules[\'lib\'].name"`, or with the module in one string, or in bytes, as pickle data does), Replace Duplicate Function, Move to Module, Extract Object from Arguments, Rename, Move to Module Level, Remove Dead Assignment, Inline Variable, Return from Each Branch, Replace Parameter with Value, Remove Unused Returned Value, Convert to Instance Method, Make Method Static, Move Static Member, Extract Constant, Extract Variable, Inline Function, Chain Exclusive Ifs, Introduce Empty Conditional, Remove Empty Conditional, and Replace Condition with Known Value: `eval`, `exec`, `compile`, `locals`, `vars`, `globals`, `from m import *`, `getattr` and its relatives with the old or the new name, frames (for a variable or parameter: anything that can give a frame, a traceback, or the cells of a closure, such as `inspect.stack`, `__traceback__`, or `inspect.getclosurevars`), `import __main__`, `dir()`, or `module.__dict__` may use the name by its spelling; for Rename and Move Static Member also a path in a string (`mock.patch("lib.describe")`, `"lib:describe"`) a format field (`"{0.describe}".format(lib)`), code in a string (doctests, `timeit`, `cProfile.run`, `exec`, `-c`, the `input` of a process), a script without a suffix that mentions the name, or a module made from a file (`module_from_spec`), and for Rename an attribute of a name that may or may not be the module, a module that is used as a value, or that other code replaces (`pkg.lib = fake`, `patch("pkg.lib")`). Unroll Loop: `range` might not be the builtin, because of a star import, a submodule named `range`, code that may set the module\'s globals, or a use of the `builtins` module or `__builtins__`. Reorder Parameters: any of these may use the function by its spelling or see the order of its parameters, a string has a call of it, or data for `pickle` names it.',
         (
             "Read the message: it names the code that may use the name by its spelling. Change that code, or choose another name.",
             "For Rename, after asking the user, the `allow...Access` options give up this guarantee.",
@@ -1309,7 +1285,7 @@ EXPLANATIONS: dict[str, Explanation] = {
         ),
     ),
     "framework-may-use": Explanation(
-        "Rename: pytest finds tests, hooks and fixtures by their names, so after the rename it stops or starts to find one, or looks for a fixture with another name; parameters and strings that name a fixture are not renamed. Remove Unused Import: pytest may have found what was imported.",
+        "Rename: pytest finds tests, hooks and fixtures by their names, so after the rename it stops or starts to find one, or looks for a fixture with another name; parameters and strings that name a fixture are not renamed.",
         (
             "Rename the parameters and strings that name the fixture, and check that pytest still collects the tests.",
         ),
