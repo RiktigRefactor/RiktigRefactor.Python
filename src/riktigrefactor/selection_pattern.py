@@ -6,10 +6,15 @@ from __future__ import annotations
 
 import bisect
 import re
-from collections.abc import Iterator
 from dataclasses import replace
 from typing import TYPE_CHECKING, Any, Tuple
 
+from riktigrefactor.pattern_matching import (
+    find_from_each_start,
+    find_one_after_another,
+    find_target,
+    match_whole_target,
+)
 from riktigrefactor.protocol import (
     ChangeCommentRequest,
     CursorRequest,
@@ -24,6 +29,12 @@ from riktigrefactor.protocol import (
     RemoveCommentRequest,
     RenameRequest,
     ReplaceConditionWithKnownValueRequest,
+)
+from riktigrefactor.time_limited_matching import (
+    SECONDS_FOR_MATCHING,
+    MatchingTakesTooLongError,
+    Search,
+    spans_found,
 )
 from riktigrefactor.workspace import SourceFile, Workspace
 
@@ -111,9 +122,7 @@ def locate_by_pattern(
             suggestion="Put a group around the target, as in 'def (helper)\\('.",
         )
     text = _with_newline_line_breaks(file.text)
-    group_spans = [
-        match.span(1) for match in pattern.finditer(text) if match.start(1) >= 0
-    ]
+    group_spans = _spans_found(find_one_after_another, pattern, text)
     if not group_spans:
         raise RefusalError(
             RefusalCodes.PATTERN_NOT_FOUND,
@@ -277,33 +286,31 @@ def _identifier_span_containing(text: str, offset: int) -> Span:
 
 
 def _pattern_describes(pattern: re.Pattern[str], text: str, target: Span) -> bool:
-    start, end = target
     if pattern.groups == 0:
-        return pattern.fullmatch(text[start:end]) is not None
-    return any(
-        span == target for span in _group_spans(pattern, text, last_match_start=start)
-    )
+        return bool(_spans_found(match_whole_target, pattern, text, target))
+    return bool(_spans_found(find_target, pattern, text, target))
 
 
-def _group_spans(
-    pattern: re.Pattern[str], text: str, last_match_start: int
-) -> Iterator[Span]:
-    """The group of the match at each start, including matches that overlap."""
-    for match_start in range(last_match_start + 1):
-        match = pattern.match(text, match_start)
-        if match is not None and match.start(1) >= 0:
-            yield match.span(1)
+def _spans_found(
+    search: Search, pattern: re.Pattern[str], text: str, target: Span | None = None
+) -> list[Span]:
+    try:
+        return spans_found(search, pattern, text, target)
+    except MatchingTakesTooLongError as error:
+        raise RefusalError(
+            RefusalCodes.INVALID_SELECTION_PATTERN,
+            f"The selectionPattern {pattern.pattern!r} takes longer than {SECONDS_FOR_MATCHING} seconds to match.",
+            suggestion="Avoid a repetition in another one, as in '(?:.*\\n)+'; '.' also matches line breaks, so "
+            "'.*?' alone can span lines.",
+        ) from error
 
 
 def _places_described(
     pattern: re.Pattern[str], text: str, is_cursor: bool
 ) -> list[Span]:
-    if pattern.groups == 1:
-        spans = _group_spans(pattern, text, last_match_start=len(text))
-    else:
-        spans = (match.span() for match in pattern.finditer(text))
-    places = []
-    for start, end in spans:
+    search = find_from_each_start if pattern.groups == 1 else find_one_after_another
+    places: list[Span] = []
+    for start, end in spans_found(search, pattern, text):
         if start == end or (start, end) in places:
             continue
         if is_cursor and _identifier_span_containing(text, start) != (start, end):
@@ -329,11 +336,15 @@ def _mismatch_message(
         )
     else:
         found = f"The text at the location is {_quoted(selected)}."
-    places = _places_described(pattern, text, is_cursor)
-    if places:
-        elsewhere = f"It matches at {_describe_places(file, text, places)}."
+    try:
+        places = _places_described(pattern, text, is_cursor)
+    except MatchingTakesTooLongError:
+        elsewhere = "Finding where it matches takes too long."
     else:
-        elsewhere = "It matches nowhere in the file."
+        if places:
+            elsewhere = f"It matches at {_describe_places(file, text, places)}."
+        else:
+            elsewhere = "It matches nowhere in the file."
     return f"The selectionPattern {pattern.pattern!r} does not describe the location. {found} {elsewhere}"
 
 

@@ -56,6 +56,7 @@ They need `--experimental`, or `"experimental": true` in `options`.
 
 `--selection-pattern` (`location.selectionPattern`) is a Python regular expression for the code you mean to change, with `DOTALL` and `MULTILINE`; the command refuses if the location holds something else ([specification](https://github.com/RiktigRefactor/riktigrefactor.spec/blob/main/request-and-result-protocol.md#checking-the-location)).
 Prefer `.*?` or specific context over a greedy `.*`.
+A pattern that takes longer than 10 seconds to match, as one with a repetition in another can (`(?:.*\n)+`), is refused (`invalid-selection-pattern`).
 
 ## Locating by pattern
 
