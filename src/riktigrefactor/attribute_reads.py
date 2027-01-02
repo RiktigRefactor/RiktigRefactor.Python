@@ -14,7 +14,9 @@ from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.semantics import ModuleBindings
 from riktigrefactor.suspect_calls import (
     is_stored,
+    may_call_with_other_arguments,
     stored_suspect_that_it_may_call,
+    suspect_given_to,
     uses_at,
 )
 from riktigrefactor.uses_of_paths import SuspectPaths
@@ -25,7 +27,12 @@ Path = Tuple[Any, ...]
 
 _METHODS_THAT_SET = ("__setattr__", "__delattr__")
 _SETTERS = SuspectPaths(
-    "builtins.delattr", "builtins.setattr", "*.delattr", "*.setattr"
+    "builtins.delattr",
+    "builtins.setattr",
+    "*.delattr",
+    "*.setattr",
+    *(f"builtins.object.{name}" for name in _METHODS_THAT_SET),
+    *(f"*.{name}" for name in _METHODS_THAT_SET),
 )
 _VARS = SuspectPaths("builtins.vars", "*.vars")
 _ATTRIBUTES_THAT_HOLD_OTHERS = ("__dict__", "__class__")
@@ -73,7 +80,10 @@ def visible_changes_of_attributes(
                     node.value, node.attr
                 )
         elif isinstance(node, ast.Call):
-            is_a_change = any(
+            is_a_change = (
+                _may_set_attributes_of_any_object(context, module.file, node)
+                or _sets_through_the_result_of_a_call(node, {name for _, name in read})
+            ) or any(
                 is_changed(base, attribute)
                 for base, attribute in _objects_whose_attributes_it_sets(
                     context, module.file, node
@@ -177,6 +187,28 @@ def _is_used_on_the_spot(node: ast.AST, parents: dict[int, ast.AST]) -> bool:
         )
     return (isinstance(parent, ast.Subscript) and parent.value is node) or isinstance(
         parent, (ast.Compare, ast.Expr)
+    )
+
+
+def _sets_through_the_result_of_a_call(call: ast.Call, attributes: set[str]) -> bool:
+    """`super().__setattr__("name", value)`, which sets it of `self`."""
+    function = call.func
+    return (
+        isinstance(function, ast.Attribute)
+        and function.attr in _METHODS_THAT_SET
+        and isinstance(function.value, ast.Call)
+        and _literal_name(call.args[:1]) in {None, *attributes}
+    )
+
+
+def _may_set_attributes_of_any_object(
+    context: AnalyzedWorkspace, file: SourceFile, call: ast.Call
+) -> bool:
+    """`map(setattr, items, names, values)`, or `put("name", 1)` after `put = partial(setattr, item)`."""
+    return any(
+        suspect_given_to(context, file, call, suspects) is not None
+        or may_call_with_other_arguments(context, file, call, suspects)
+        for suspects in (_SETTERS, _VARS)
     )
 
 

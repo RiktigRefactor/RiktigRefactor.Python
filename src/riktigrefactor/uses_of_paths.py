@@ -33,7 +33,7 @@ _FUNCTIONS_TAKING_A_LITERAL_NAME = {
 }
 _METHODS_REPLACING_A_MEMBER = {"*.delattr", "*.object", "*.setattr"}
 """Of pytest's `monkeypatch`, and `mock.patch.object`."""
-_BUILTINS_THAT_KEEP_NO_ARGUMENT = {
+BUILTINS_THAT_KEEP_NO_ARGUMENT = {
     "builtins.bool",
     "builtins.dir",
     "builtins.hasattr",
@@ -352,7 +352,7 @@ class UsesOfPaths:
             place.file, call.func, {"importlib.reload"}
         )
         return only_reloads or self._is_certainly(
-            place.file, call.func, _BUILTINS_THAT_KEEP_NO_ARGUMENT
+            place.file, call.func, BUILTINS_THAT_KEEP_NO_ARGUMENT
         )
 
     def _follow_what_a_string_names(self, place: _Place, path: str) -> None:

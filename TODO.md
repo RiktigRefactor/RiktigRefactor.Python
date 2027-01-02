@@ -8,12 +8,12 @@ Run only on the last 4 minor versions (3.12 to 3.15 now), to use newer Python, a
 
 - Recognize functions under any name with `uses_of` in `name_meanings.py`: route the checks in the baseline of [test_no_new_spelling_checks.py](tests/test_no_new_spelling_checks.py).
   - Add Type Annotation still finds `get_type_hints`, `get_annotations`, `getfullargspec`, `create_autospec` and `singledispatch` by spelling.
-  - A function only passed on or bound to an object is missed: `map(other, [0])` after `other = sys._getframe` (Inline Function), `log = logging.getLogger("a").warning` (Introduce Parameter), and `map(setattr, ...)`, `partial(setattr, item)` and `object.__setattr__` in a variable (Extract Variable, Remove Unused Returned Value).
   - Where a check allows something because of what a function is, add `certainly_is(file, node, AllowedPaths)` to replace `dotted_path_of` and `origin_of_expression`.
   - `names_set_by_spelling.py` and `semantics.py` find code that sets globals by spelling first, and by `uses_of` only for other names; `uses_of` alone would read every workspace twice.
 - Bug: still accepted:
   - Inline Function where `setattr` or a patch replaces the function through a variable, parameter, or loop variable holding its module.
   - Move to Module of a function that reads `tb_frame.f_code.co_filename`.
+  - Remove Unused Returned Value where code outside the class replaces its lock: `setattr(owner, "_lo" + "ck", Swallow())`; `_sets_attributes_only_by_assignment` in `context_managers.py` looks only inside the class.
 - Bug: [decide about a file that the program runs with `exec`](https://github.com/RiktigRefactor/RiktigRefactor.Python/issues/109), which Extract Method and Rename can break.
 - Later: [decide whether Extract Method refuses in code that `__del__` runs](https://github.com/RiktigRefactor/RiktigRefactor.Python/issues/105).
 - Bug: still accepted from the passes of 2026-12-30 (in the corpus with a `limitation:` line naming this file):
@@ -176,10 +176,7 @@ Move Static Member:
 
 Extract Method:
 
-- False refusals (`dynamic-scope-access`) on this repo:
-  - "calls `enum.Enum`" for a selection that calls only `ast.walk`: `class X(enum.Enum)` counts as storing `Enum`, and "walk" is in some string (`suspect_calls.py`).
-    Likely fix: a base class is not a stored value.
-  - "`vars` is used in `attribute_reads.py`": cause unknown.
+- False refusal (`dynamic-scope-access`) on this repo: "`vars` is used in `attribute_reads.py`"; cause unknown.
 - Takes `class _:` for one that mangles private names, an async generator expression for `await`, a class inside the selection whose method calls `super()` for a class cell, and `global G` assigned inside the selection for a global write.
 - Refuses a nested `def` capturing a parameter that never changes (`declaration-escapes`), though the lambda form is accepted.
 - Takes a variable assigned under `if 1:` or before `break` in `while True:` for possibly unbound.

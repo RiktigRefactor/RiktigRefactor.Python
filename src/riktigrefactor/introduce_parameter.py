@@ -84,7 +84,7 @@ from riktigrefactor.source_statements import (
     newline_of,
     statement_fills_its_lines,
 )
-from riktigrefactor.suspect_calls import suspect_used_by
+from riktigrefactor.suspect_calls import may_use_a_stored_suspect, suspect_used_by
 from riktigrefactor.truth_tests import may_be_tested_by_jumps
 from riktigrefactor.uses_of_paths import SuspectPaths
 from riktigrefactor.verification import verify_edits
@@ -132,6 +132,9 @@ _LOGGING_METHODS = {
 _FUNCTIONS_THAT_REPORT_THEIR_FRAME = SuspectPaths(
     "warnings.warn",
     *(f"logging.{name}" for name in _LOGGING_METHODS),
+)
+_METHODS_THAT_REPORT_THEIR_FRAME = SuspectPaths(
+    *(f"*.{name}" for name in _LOGGING_METHODS)
 )
 _USE_THE_DEFAULT_VALUE = (
     f"The option {USE_DEFAULT_VALUE_OPTION} makes the literal the default value of the parameter, so that no call has "
@@ -397,6 +400,8 @@ class _IntroduceParameter:
         """
         if suspect_used_by(
             self.context, self.file, node, _FUNCTIONS_THAT_REPORT_THEIR_FRAME
+        ) or may_use_a_stored_suspect(
+            self.context, self.file, node, _METHODS_THAT_REPORT_THEIR_FRAME
         ):
             return True
         if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):

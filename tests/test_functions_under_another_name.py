@@ -1434,6 +1434,490 @@ OTHER_PROGRAMS = {
             },
         ),
     ),
+    "sys._getframe in a variable that map calls, in an inlined function": (
+        "body-not-inlinable",
+        Program(
+            "inline-function",
+            {
+                "main.py": """\
+                    import sys
+                    other = sys._getframe
+                    def where():
+                        return str(list(map(other, [0])))[-7:]
+                    def show():
+                        return where()  # [where()]
+                    print(show())
+                    """
+            },
+            since=(3, 7),
+        ),
+    ),
+    "sys._getframe in a variable that is a keyword argument, in an inlined function": (
+        "body-not-inlinable",
+        Program(
+            "inline-function",
+            {
+                "main.py": """\
+                    import sys
+                    from itertools import groupby
+                    other = sys._getframe
+                    def where():
+                        return str([next(groupby([0], key=other))[0]])[-7:]
+                    def show():
+                        return where()  # [where()]
+                    print(show())
+                    """
+            },
+            since=(3, 7),
+        ),
+    ),
+    "sys._getframe in a dict, which map calls, in an inlined function": (
+        "body-not-inlinable",
+        Program(
+            "inline-function",
+            {
+                "main.py": """\
+                    import sys
+                    others = {"frame": sys._getframe}
+                    def where():
+                        return str(list(map(others["frame"], [0])))[-7:]
+                    def show():
+                        return where()  # [where()]
+                    print(show())
+                    """
+            },
+            since=(3, 7),
+        ),
+    ),
+    "sys._getframe that a function returns to map, in an inlined function": (
+        "body-not-inlinable",
+        Program(
+            "inline-function",
+            {
+                "main.py": """\
+                    import sys
+                    def other():
+                        return sys._getframe
+                    def where():
+                        return str(list(map(other(), [0])))[-7:]
+                    def show():
+                        return where()  # [where()]
+                    print(show())
+                    """
+            },
+            since=(3, 7),
+        ),
+    ),
+    "a method of a logger in a variable, for Introduce Parameter": (
+        "expression-not-extractable",
+        Program(
+            "introduce-parameter",
+            {
+                "main.py": """\
+                    import logging
+                    import sys
+                    logging.basicConfig(format="%(funcName)s", stream=sys.stdout)
+                    log = logging.getLogger("a").warning
+                    def first():
+                        return log("x")  # [log("x")]
+                    def show():
+                        return first()
+                    show()
+                    """
+            },
+            {"newName": "logged"},
+        ),
+    ),
+    "a method of a logger in a variable that map calls, for Introduce Parameter": (
+        "expression-not-extractable",
+        Program(
+            "introduce-parameter",
+            {
+                "main.py": """\
+                    import logging
+                    import sys
+                    logging.basicConfig(format="%(funcName)s", stream=sys.stdout)
+                    log = logging.getLogger("a").warning
+                    def first():
+                        return list(map(log, ["x"]))  # [list(map(log, ["x"]))]
+                    def show():
+                        return first()
+                    show()
+                    """
+            },
+            {"newName": "logged"},
+        ),
+    ),
+    "a method of a logger in a variable, in a moved function": (
+        "body-depends-on-its-module",
+        Program(
+            "move-to-module",
+            {
+                "other.py": "from logs import log\n",
+                "logs.py": "import logging\nlog = logging.getLogger('a').warning\n",
+                "main.py": """\
+                    import other
+                    import logging
+                    import sys
+                    from logs import log
+                    logging.basicConfig(format="%(module)s", stream=sys.stdout)
+                    def first():  # |first
+                        log("x")
+                    first()
+                    """
+            },
+            {"target": "other"},
+        ),
+    ),
+    "map calls setattr, which changes a repeated attribute": (
+        "expression-not-stable",
+        Program(
+            "extract-variable",
+            {
+                "main.py": """\
+                    class Item:
+                        def __init__(self):
+                            self.name = "a"
+                    def show(item):
+                        first = item.name  # [item.name]
+                        list(map(setattr, [item], ["name"], ["b"]))
+                        return first, item.name
+                    print(show(Item()))
+                    """
+            },
+            {"newName": "n", "allOccurrences": True, "allowAttributeReads": True},
+        ),
+    ),
+    "map calls setattr in a variable, which changes a repeated attribute": (
+        "expression-not-stable",
+        Program(
+            "extract-variable",
+            {
+                "main.py": """\
+                    other = setattr
+                    class Item:
+                        def __init__(self):
+                            self.name = "a"
+                    def show(item):
+                        first = item.name  # [item.name]
+                        list(map(other, [item], ["name"], ["b"]))
+                        return first, item.name
+                    print(show(Item()))
+                    """
+            },
+            {"newName": "n", "allOccurrences": True, "allowAttributeReads": True},
+        ),
+    ),
+    "partial binds setattr to the object of a repeated attribute": (
+        "expression-not-stable",
+        Program(
+            "extract-variable",
+            {
+                "main.py": """\
+                    from functools import partial
+                    class Item:
+                        def __init__(self):
+                            self.name = "a"
+                    def show(item):
+                        first = item.name  # [item.name]
+                        partial(setattr, item)("name", "b")
+                        return first, item.name
+                    print(show(Item()))
+                    """
+            },
+            {"newName": "n", "allOccurrences": True, "allowAttributeReads": True},
+        ),
+    ),
+    "a variable holds setattr bound to the object of a repeated attribute": (
+        "expression-not-stable",
+        Program(
+            "extract-variable",
+            {
+                "main.py": """\
+                    from functools import partial
+                    class Item:
+                        def __init__(self):
+                            self.name = "a"
+                    def show(item):
+                        first = item.name  # [item.name]
+                        put = partial(setattr, item)
+                        put("name", "b")
+                        return first, item.name
+                    print(show(Item()))
+                    """
+            },
+            {"newName": "n", "allOccurrences": True, "allowAttributeReads": True},
+        ),
+    ),
+    "object.__setattr__ in a variable changes a repeated attribute": (
+        "expression-not-stable",
+        Program(
+            "extract-variable",
+            {
+                "main.py": """\
+                    other = object.__setattr__
+                    class Item:
+                        def __init__(self):
+                            self.name = "a"
+                    def show(item):
+                        first = item.name  # [item.name]
+                        other(item, "name", "b")
+                        return first, item.name
+                    print(show(Item()))
+                    """
+            },
+            {"newName": "n", "allOccurrences": True, "allowAttributeReads": True},
+        ),
+    ),
+    "__setattr__ of the object, in a variable, changes a repeated attribute": (
+        "expression-not-stable",
+        Program(
+            "extract-variable",
+            {
+                "main.py": """\
+                    class Item:
+                        def __init__(self):
+                            self.name = "a"
+                    def show(item):
+                        first = item.name  # [item.name]
+                        put = item.__setattr__
+                        put("name", "b")
+                        return first, item.name
+                    print(show(Item()))
+                    """
+            },
+            {"newName": "n", "allOccurrences": True, "allowAttributeReads": True},
+        ),
+    ),
+    "map calls __setattr__ of the object of a repeated attribute": (
+        "expression-not-stable",
+        Program(
+            "extract-variable",
+            {
+                "main.py": """\
+                    class Item:
+                        def __init__(self):
+                            self.name = "a"
+                    def show(item):
+                        first = item.name  # [item.name]
+                        list(map(item.__setattr__, ["name"], ["b"]))
+                        return first, item.name
+                    print(show(Item()))
+                    """
+            },
+            {"newName": "n", "allOccurrences": True, "allowAttributeReads": True},
+        ),
+    ),
+    "map calls vars, which changes a repeated attribute": (
+        "dynamic-access-possible",
+        Program(
+            "extract-variable",
+            {
+                "main.py": """\
+                    class Item:
+                        def __init__(self):
+                            self.name = "a"
+                    def show(item):
+                        first = item.name  # [item.name]
+                        next(map(vars, [item]))["name"] = "b"
+                        return first, item.name
+                    print(show(Item()))
+                    """
+            },
+            {"newName": "n", "allOccurrences": True, "allowAttributeReads": True},
+        ),
+    ),
+    "map calls setattr in a variable, which replaces a lock": (
+        "returns-not-supported",
+        Program(
+            "remove-unused-returned-value",
+            {
+                "main.py": """\
+                    import threading
+                    other = setattr
+                    class Swallow:
+                        def __enter__(self):
+                            return self
+                        def __exit__(self, *args):
+                            return True
+
+                    class Owner:
+                        def __init__(self):
+                            self._lock = threading.Lock()
+                            list(map(other, [self], ["_lo" + "ck"], [Swallow()]))
+
+                        def get(self, text):
+                            def f():
+                                with self._lock:
+                                    int(text)
+                                    unread = 1
+                                    return unread, 2
+
+                            unread, b = f()  # |unread
+                            return b
+
+                    try:
+                        print(Owner().get("a"))
+                    except Exception as e:
+                        print(type(e).__name__)
+                    """
+            },
+        ),
+    ),
+    "object.__setattr__ in a variable replaces a lock": (
+        "returns-not-supported",
+        Program(
+            "remove-unused-returned-value",
+            {
+                "main.py": """\
+                    import threading
+                    other = object.__setattr__
+                    class Swallow:
+                        def __enter__(self):
+                            return self
+                        def __exit__(self, *args):
+                            return True
+
+                    class Owner:
+                        def __init__(self):
+                            self._lock = threading.Lock()
+                            other(self, "_lo" + "ck", Swallow())
+
+                        def get(self, text):
+                            def f():
+                                with self._lock:
+                                    int(text)
+                                    unread = 1
+                                    return unread, 2
+
+                            unread, b = f()  # |unread
+                            return b
+
+                    try:
+                        print(Owner().get("a"))
+                    except Exception as e:
+                        print(type(e).__name__)
+                    """
+            },
+        ),
+    ),
+    "a partial of setattr in a variable replaces a lock": (
+        "returns-not-supported",
+        Program(
+            "remove-unused-returned-value",
+            {
+                "main.py": """\
+                    import threading
+                    from functools import partial
+                    other = partial(setattr)
+                    class Swallow:
+                        def __enter__(self):
+                            return self
+                        def __exit__(self, *args):
+                            return True
+
+                    class Owner:
+                        def __init__(self):
+                            self._lock = threading.Lock()
+                            other(self, "_lo" + "ck", Swallow())
+
+                        def get(self, text):
+                            def f():
+                                with self._lock:
+                                    int(text)
+                                    unread = 1
+                                    return unread, 2
+
+                            unread, b = f()  # |unread
+                            return b
+
+                    try:
+                        print(Owner().get("a"))
+                    except Exception as e:
+                        print(type(e).__name__)
+                    """
+            },
+        ),
+    ),
+    "map calls a method of a logger, for Introduce Parameter": (
+        "expression-not-extractable",
+        Program(
+            "introduce-parameter",
+            {
+                "main.py": """\
+                    import logging
+                    import sys
+                    logging.basicConfig(format="%(funcName)s", stream=sys.stdout)
+                    log = logging.getLogger("a")
+                    def first():
+                        return list(map(log.warning, ["x"]))  # [list(map(log.warning, ["x"]))]
+                    def show():
+                        return first()
+                    show()
+                    """
+            },
+            {"newName": "logged"},
+        ),
+    ),
+    "partial of a method of a logger in a variable, for Introduce Parameter": (
+        "expression-not-extractable",
+        Program(
+            "introduce-parameter",
+            {
+                "main.py": """\
+                    import logging
+                    import sys
+                    logging.basicConfig(format="%(funcName)s", stream=sys.stdout)
+                    from functools import partial
+                    log = partial(logging.getLogger("a").warning, "x")
+                    def first():
+                        return log()  # [log()]
+                    def show():
+                        return first()
+                    show()
+                    """
+            },
+            {"newName": "logged"},
+        ),
+    ),
+    "a method calls setattr of its superclass, which changes a repeated attribute": (
+        "expression-not-stable",
+        Program(
+            "extract-variable",
+            {
+                "main.py": """\
+                    class Item:
+                        def __init__(self):
+                            self.name = "a"
+                    def show(item):
+                        first = item.name  # [item.name]
+                        item.__class__.__setattr__(item, "name", "b")
+                        return first, item.name
+                    print(show(Item()))
+                    """
+            },
+            {"newName": "n", "allOccurrences": True, "allowAttributeReads": True},
+        ),
+    ),
+    "__setattr__ of super changes a repeated attribute": (
+        "expression-not-stable",
+        Program(
+            "extract-variable",
+            {
+                "main.py": """\
+                    class Item:
+                        def __init__(self):
+                            self.name = "a"
+                        def show(self):
+                            first = self.name  # [self.name]
+                            super().__setattr__("name", "b")
+                            return first, self.name
+                    print(Item().show())
+                    """
+            },
+            {"newName": "n", "allOccurrences": True, "allowAttributeReads": True},
+        ),
+    ),
 }
 
 
@@ -1740,6 +2224,93 @@ HARMLESS = {
         },
         {"type": "int"},
         since=(3, 7),
+    ),
+    "len of a parameter, in an inlined function, where a variable holds sys._getframe": Program(
+        "inline-function",
+        {
+            "main.py": """\
+                import sys
+                frames = [sys._getframe]
+                def size(items):
+                    return len(items)
+                def show():
+                    return size([1])  # [size([1])]
+                print(show(), len(frames))
+                """
+        },
+    ),
+    "a parameter given to a call, in an inlined function, where a class is an Enum": Program(
+        "inline-function",
+        {
+            "colors.py": """\
+                import enum
+                class Color(enum.Enum):
+                    RED = 1
+                RED = isinstance(Color.RED, enum.Enum)
+                """,
+            "main.py": """\
+                from colors import RED
+                def smallest(items):
+                    return sorted(items)[0]
+                def show():
+                    return smallest([2, 1])  # [smallest([2, 1])]
+                print(show(), RED)
+                """
+        },
+    ),
+    "an index given to a call, in an inlined function, where a variable holds sys._getframe": Program(
+        "inline-function",
+        {
+            "main.py": """\
+                import sys
+                frames = [sys._getframe]
+                def first(key):
+                    return sorted("ba"[key:])
+                def show():
+                    return first(0)  # [first(0)]
+                print(show(), len(frames))
+                """
+        },
+    ),
+    "setattr in a variable that sets an attribute of another object": Program(
+        "extract-variable",
+        {
+            "main.py": """\
+                other = setattr
+                class Item:
+                    def __init__(self):
+                        self.name = "a"
+                def show(item, item_2):
+                    first = item.name  # [item.name]
+                    other(item_2, "name", "b")
+                    return first, item.name
+                print(show(Item(), Item()))
+                """
+        },
+        {"newName": "n", "allOccurrences": True, "allowAttributeReads": True},
+    ),
+    "a function of Python in an extracted method, where a class is an Enum": Program(
+        "extract-method",
+        {
+            "kinds.py": """\
+                import enum
+                class Kind(enum.Enum):
+                    A = 1
+                NAME = Kind.A.name
+                """,
+            "main.py": """\
+                import ast
+                from kinds import NAME
+                WORDS = ["walk"]
+                def count(tree):
+                    # [
+                    found = list(ast.walk(tree))
+                    # ]
+                    return len(found)
+                print(count(ast.parse("1")), WORDS, NAME)
+                """
+        },
+        {"newName": "nodes_of"},
     ),
 }
 

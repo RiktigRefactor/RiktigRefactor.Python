@@ -30,7 +30,7 @@ Never recognize a function, module, or list of Python, such as `getattr` or `sys
 
 `uses_of` finds each path however the program reaches it, but does not follow variables.
 `use.call` is `None` for anything but a call, such as `other = vars`: then any code may do what the function does, so refuse unless the place itself is harmless.
-For particular code, such as a function body, ask `suspect_used_by` in `suspect_calls.py` about each node; it also finds calls of what may hold such a function, but not a variable that is only passed on.
+For particular code, such as a function body, ask `suspect_used_by` in `suspect_calls.py` about each node; it also finds calls of what may hold such a function, and calls that get it as an argument, as `map(other, items)` does.
 A computed attribute name on a module used as a value is a [limitation](limitations.md).
 
 ## Verification

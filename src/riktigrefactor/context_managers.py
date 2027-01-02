@@ -39,8 +39,12 @@ _NAMES_THAT_SET_ATTRIBUTES = {
 }  # fmt: skip
 _FUNCTIONS_THAT_SET_ATTRIBUTES = SuspectPaths(
     "builtins.delattr",
+    "builtins.object.__delattr__",
+    "builtins.object.__setattr__",
     "builtins.setattr",
     "builtins.vars",
+    "*.__delattr__",
+    "*.__setattr__",
     "*.delattr",
     "*.setattr",
     "*.vars",
