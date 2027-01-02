@@ -3,9 +3,11 @@
 import textwrap
 
 import pytest
+from semantics_helpers import analyze_files
 
 from riktigrefactor.protocol import Position, RenameRequest, Success
 from riktigrefactor.rename import rename
+from riktigrefactor.semantics import Symbol, SymbolKind
 from riktigrefactor.workspace import Workspace
 
 
@@ -38,3 +40,27 @@ def test_the_prefix_by_which_unittest_finds_methods(other_code, is_renamed):
         {other_code}
         """
     assert rename_succeeds(program, Position(5, 9), "assistant") == is_renamed
+
+
+@pytest.mark.parametrize(
+    ("other_code", "may_be_the_submodule"),
+    [
+        ('"""Does not use importlib."""', False),
+        ("import importlib", True),
+    ],
+)
+def test_loading_a_submodule_by_its_name(other_code, may_be_the_submodule):
+    bindings = analyze_files(
+        {
+            "shop/__init__.py": "rates = 1\n",
+            "shop/rates.py": "",
+            "main.py": f"{other_code}\nimport shop\n",
+        }
+    )
+    rates = Symbol(
+        SymbolKind.BINDING, bindings.modules["shop"].file.module_key, (), "rates"
+    )
+    possible = bindings.meanings.of_symbol(rates).possible
+    assert (
+        "shop.rates" in {symbol.module for symbol in possible}
+    ) == may_be_the_submodule

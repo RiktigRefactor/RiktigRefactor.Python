@@ -16,6 +16,7 @@ from typing import TYPE_CHECKING
 
 from riktigrefactor.dunder_all import DunderAllElsewhere
 from riktigrefactor.import_roots import ImportRoots, is_key_without_a_module_name
+from riktigrefactor.spelled_names import words_of_code
 from riktigrefactor.uses_of_paths import SuspectPaths, Use, UsesOfPaths
 from riktigrefactor.workspace import SourceFile, Workspace
 
@@ -124,8 +125,8 @@ class NameMeanings:
         self._loaded_cache: dict[str, dict[str, int]] = {}
         self._modules_loaded_anywhere = self._find_modules_loaded_anywhere()
         self._loads_modules_by_name = any(
-            word in file.file.text
-            for file in files.values()
+            word in name_or_word
+            for name_or_word in words_of_code(self.workspace)
             for word in _WORDS_OF_CODE_THAT_LOADS_MODULES_BY_NAME
         )
 
