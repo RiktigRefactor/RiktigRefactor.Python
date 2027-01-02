@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 
+from riktigrefactor.protocol import RefusalError
 from riktigrefactor.target_python import (
     RUNNING_PYTHON,
     CompiledScope,
@@ -25,6 +26,24 @@ def test_code_that_only_the_compiler_refuses():
         RUNNING_PYTHON.check_compiles("main.py", "x = 1\nbreak\n")
 
     assert refusal.value.lineno == 2
+
+
+def test_a_workspace_is_loaded_for_a_target(tmp_path):
+    (tmp_path / "main.py").write_bytes(b"x = 1\n")
+    python_3_6 = Target((3, 6))
+
+    assert Workspace.load(tmp_path, python_3_6).target is python_3_6
+
+
+def test_the_target_says_whether_a_loaded_file_compiles(tmp_path):
+    class TargetThatCompilesNothing(Target):
+        def check_compiles(self, path: str, text: str) -> None:
+            raise DoesNotCompileError("not in this version", 1, 1)
+
+    (tmp_path / "main.py").write_bytes(b"x = 1\n")
+
+    with pytest.raises(RefusalError, match="not in this version"):
+        Workspace.load(tmp_path, TargetThatCompilesNothing((3, 6)))
 
 
 def test_an_edited_workspace_has_the_same_target():

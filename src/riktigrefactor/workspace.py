@@ -322,7 +322,7 @@ class Workspace:
         return str(self.root)
 
     @staticmethod
-    def load(root: str | Path) -> Workspace:
+    def load(root: str | Path, target: Target = RUNNING_PYTHON) -> Workspace:
         root_path = Path(root).resolve()
         if not root_path.is_dir():
             raise RequestMistakeError(f"The workspace directory {root} does not exist.")
@@ -336,7 +336,7 @@ class Workspace:
             file = SourceFile(
                 relative, *_decode_source(relative, contents_read[relative])
             )
-            file.check_compiles(RUNNING_PYTHON)
+            file.check_compiles(target)
             return file
 
         source, held_back = python_files(root_path)
@@ -375,7 +375,7 @@ class Workspace:
                 texts[path.relative_to(root_path).as_posix()] = text
         for path, code in doctests_of_text_files(root_path).items():
             texts.setdefault(path, code)
-        workspace = Workspace._with_module_names(root_path, files)
+        workspace = Workspace._with_module_names(root_path, files, target)
         workspace.scripts = texts
         workspace.contents_read = contents_read
         workspace.directory_links = directory_links(root_path)
@@ -393,7 +393,9 @@ class Workspace:
         return workspace
 
     @staticmethod
-    def _with_module_names(root: Path, files: list[SourceFile]) -> Workspace:
+    def _with_module_names(
+        root: Path, files: list[SourceFile], target: Target = RUNNING_PYTHON
+    ) -> Workspace:
         src_is_package = False
         if any(file.path.startswith("src/") for file in files):
             evidence = evidence_about_src({file.path: file.tree for file in files})
@@ -413,7 +415,7 @@ class Workspace:
             file.module_name, file.is_package_initializer = module_name_for_path(
                 file.path, src_is_package
             )
-        return Workspace(root, files, src_is_package)
+        return Workspace(root, files, src_is_package, target=target)
 
     @staticmethod
     def from_texts(root: str | Path, texts: Mapping[str, str]) -> Workspace:
