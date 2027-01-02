@@ -1933,7 +1933,7 @@ OTHER_PROGRAMS = {
                             name = error.__traceback__.tb_frame.f_code.co_filename
                             return name.endswith("main.py")
                     print(first())
-                    """
+                    """,
             },
             {"target": "other"},
         ),
