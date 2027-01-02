@@ -91,7 +91,6 @@ claude mcp add riktig-py -- riktig-py mcp
 | [Change Type Annotation](docs/change-type-annotation.md) | 🟡 |
 | [Unroll Loop](docs/unroll-loop.md) | 🟡 |
 | [Simplify Constant Condition](docs/simplify-constant-condition.md) | 🟡 |
-| [Remove Unused Import](docs/remove-unused-import.md) | 🟡 |
 | [Introduce Guard Clause](docs/introduce-guard-clause.md) | 🟡 |
 | [Split And-Condition](docs/split-and-condition.md) | 🟡 |
 | [Join Nested Ifs](docs/join-nested-ifs.md) | 🟡 |

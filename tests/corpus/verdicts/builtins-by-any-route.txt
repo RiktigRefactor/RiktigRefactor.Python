@@ -99,13 +99,6 @@ add_builtin 3: not-renameable
 add_builtin_import 1: accepted
 add_builtin_import 2: accepted
 add_builtin_import 3: not-renameable
-remove_imports 1: import-may-have-effects
-remove_imports 2: not-a-module-level-import
-remove_imports 3: import-may-have-effects
-remove_imports 4: accepted
-remove_imports 5: import-may-have-effects
-remove_import_hiding 1: import-may-have-effects
-remove_import_hiding 2: import-may-have-effects
 inline_alias 1: not-a-function-call
 annotation_attr 1: accepted
 annotation_attr 2: accepted

@@ -1,8 +1,0 @@
-{
-  "refuse": "import-layout-not-supported",
-  "naiveShouldFail": true,
-  "spec": [
-    "Python §7.11 The import statement",
-    "Python §8.7 Function definitions"
-  ]
-}

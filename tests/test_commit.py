@@ -406,7 +406,6 @@ def test_every_refactoring_has_a_subject(tmp_path, monkeypatch):
     . r Change Type Annotations of `price` in `doubled`
     . r Unroll Loop
     . r Simplify Constant Condition in `check`
-    . r Remove Unused Import `dumps`
     . r Introduce Guard Clause in `run`
     . r Split And-Condition in `check`
     . r Join Nested Ifs in `check`

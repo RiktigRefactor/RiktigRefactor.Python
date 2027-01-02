@@ -163,9 +163,6 @@ OPTIONS = {
     "condition": _string(
         'The condition to test, such as `kind == "night"`, which may test only local variables.'
     ),
-    "exclude": _names(
-        "Files and directories of separate programs that the import cannot affect."
-    ),
     "inlineAll": _boolean("Inline every call of the function and delete its def."),
     "newLocalNames": {
         "type": "object",
@@ -343,14 +340,6 @@ TOOL_DESCRIPTIONS = {
         "The condition is made only of literals, or has one as an operand of `and` or `or`, and the dead code changes "
         "nothing by being there.",
         ("condition-not-constant", "dropped-code-changes-scopes"),
-    ),
-    "remove-unused-import": ToolDescription(
-        "Deletes an import of a name that nothing uses, when not running it cannot be observed.",
-        "An import is left over.",
-        "A cursor on the imported name.",
-        "Nothing uses the name, and importing the module has no effects.",
-        ("import-is-used", "import-may-have-effects"),
-        ("exclude",),
     ),
     "introduce-guard-clause": ToolDescription(
         "Un-nests an `if` by leaving early with `return`, `continue`, or the jump that follows.",

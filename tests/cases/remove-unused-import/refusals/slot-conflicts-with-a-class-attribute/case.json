@@ -1,7 +1,0 @@
-{
-  "refuse": "import-may-have-effects",
-  "spec": [
-    "Python §3.3.2.4 __slots__"
-  ],
-  "naiveShouldFail": true
-}

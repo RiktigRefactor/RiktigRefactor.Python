@@ -185,35 +185,6 @@ def _is_based_on_test_case(node: ast.AST) -> bool:
     )
 
 
-def why_pytest_may_use_an_import(
-    context: AnalyzedWorkspace, symbol: Symbol
-) -> str | None:
-    """pytest runs a test, and finds a hook or a fixture, that a module only imports."""
-    definitions = [
-        binding.node
-        for origin in context.bindings.possible_origins_of(symbol)
-        for binding in context.bindings.binding_occurrences_of(origin)
-        if binding.role is OccurrenceRole.DEFINITION
-    ]
-    if any(
-        isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))
-        and _spells_fixture(d)
-        for d in definitions
-    ):
-        return "as a fixture"
-    return next(
-        filter(
-            None,
-            (
-                _role_for_pytest(symbol.name, definition, names)
-                for definition in definitions
-                for names in context.workspace.names_of_tests
-            ),
-        ),
-        None,
-    )
-
-
 def _warnings_about_a_fixture(
     context: AnalyzedWorkspace,
     function: ast.FunctionDef | ast.AsyncFunctionDef,

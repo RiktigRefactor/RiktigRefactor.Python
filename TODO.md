@@ -12,7 +12,6 @@ Run only on the last 4 minor versions (3.12 to 3.15 now), to use newer Python, a
   - Where a check allows something because of what a function is, add `certainly_is(file, node, AllowedPaths)` to replace `dotted_path_of` and `origin_of_expression`.
   - `names_set_by_spelling.py` and `semantics.py` find code that sets globals by spelling first, and by `uses_of` only for other names; `uses_of` alone would read every workspace twice.
 - Bug: still accepted:
-  - Remove Unused Import of `from pkg.sub import X` where `vars(pkg)`, `dir(pkg)`, `pkg.__dict__.get("sub")`, or `"sub" in globals()` in the package's `__init__.py` needs it.
   - Inline Function where `setattr` or a patch replaces the function through a variable, parameter, or loop variable holding its module.
   - Move to Module of a function that reads `tb_frame.f_code.co_filename`.
 - Bug: [decide about a file that the program runs with `exec`](https://github.com/RiktigRefactor/RiktigRefactor.Python/issues/109), which Extract Method and Rename can break.
@@ -119,12 +118,12 @@ General:
   - `createTarget`: every workspace that lists files.
   - Rename: a local that an annotation names under the future import, even in a function, where nothing reads it.
   - Extract IIFE: every module variable that any annotation or type string names.
-- One unparsable (Python 2) file stops every refactoring (`file-not-parseable`); only Remove Unused Import has `--exclude`.
+- One unparsable (Python 2) file stops every refactoring (`file-not-parseable`).
   This refuses all of this repo under Python 3.13, for the t-string in `tests/cases/change-comment/refusals/in-a-t-string/input/main.py`.
 - Adding or renaming a module-level name is refused for every name of a module where any code uses `__path__` (as plugin loaders using `pkgutil.iter_modules` do), and for a name that a data file of the package starts with (`rates.txt`).
   Distinguish reads of `__path__` from changes, and modules from data files.
   On this repo, whose test cases change `__path__`, Extract Method refuses every new name (`function-name-taken`).
-- Two checks still count a word in a comment or docstring, since that can say how the program runs: `unittest` in Remove Unused Import, and `logging` in `computed_format_strings.py`.
+- One check still counts a word in a comment or docstring, since that can say how the program runs: `logging` in `computed_format_strings.py`.
 - Some analyses skip a file whose text lacks a word, such as `"__all__" not in file.text` in `visible_outside.py`, which misses a name spelled with escapes or other Unicode characters.
   Ask `words_of_code` there too.
 - A workspace with `__main__.py` is refused as part of a project when a repository file outside it says `import __main__`.

@@ -1,7 +1,0 @@
-{
-  "refuse": "import-may-have-effects",
-  "naiveShouldFail": true,
-  "spec": [
-    "Python \u00a75.4.2 Submodules"
-  ]
-}

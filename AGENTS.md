@@ -52,6 +52,7 @@ Module docstrings say what each module does.
   Other attributes are refused.
 - Extract Non-capturing Lambda / IIFE generates a function that captures nothing from enclosing functions: locals are passed in, and written ones that are read later are returned.
   It must have no free variables (verify with `symtable`).
+- There is no Remove Unused Import: an import can run any code, so whether removing it is safe can be proven only in easy cases, and ruff (`F401`) already removes unused imports.
 - Develop for the latest Python (3.15 now); the code must work on 3.7 and later, and the copy that `npm/older_python.py` makes on 3.5 and 3.6.
 - A change is checked against one Python version only, and the docs say so.
 - The PyPI package and import are `riktigrefactor`; the command is `riktig-py`.
