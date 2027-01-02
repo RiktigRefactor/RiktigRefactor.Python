@@ -1,5 +1,7 @@
 """Which words count as used by code, so that prose about a function is not taken for a use of it."""
 
+import sys
+
 import pytest
 
 from riktigrefactor.spelled_names import words_of_code
@@ -40,7 +42,12 @@ def test_prose_and_longer_names_are_no_use(code):
         "shop.__ｐath__\n",
         "exec('shop.__path__.clear()')\n",
         "exec(b'shop.__path__.clear()')\n",
-        "exec(f'{name}.__path__.clear()')\n",
+        pytest.param(
+            "exec(f'{name}.__path__.clear()')\n",
+            marks=pytest.mark.skipif(
+                sys.version_info < (3, 6), reason="new in Python 3.6"
+            ),
+        ),
         '"""\n>>> shop.__path__.clear()\n"""\n',
     ],
 )
