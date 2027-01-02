@@ -19,7 +19,6 @@ from riktigrefactor.source_files import (
     without_suffix,
 )
 from riktigrefactor.spelled_names import words_of_code_in
-from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.standard_modules import MODULES_FOUND_BEFORE_ANY_FILE
 from riktigrefactor.workspace import SourceFile, Workspace
 
@@ -117,7 +116,7 @@ class ImportRoots:
         top = module.partition(".")[0]
         if top in MODULES_FOUND_BEFORE_ANY_FILE:
             return
-        is_of_python = top in STANDARD_LIBRARY_MODULES
+        is_of_python = self.workspace.target.is_of_the_standard_library(module)
         for key, root in self._by_name.get(module, []):
             if key == module:
                 continue

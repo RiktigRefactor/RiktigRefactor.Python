@@ -56,7 +56,6 @@ from riktigrefactor.protocol import Location, TextEdit
 from riktigrefactor.python_version import versions_declared
 from riktigrefactor.semantics import Symbol, SymbolKind
 from riktigrefactor.source_files import parts_of
-from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.type_checking_constant import where_type_checking_may_be_set
 from riktigrefactor.workspace import SourceFile
 
@@ -295,12 +294,15 @@ class MarkerImport:
 
     def _where_code_asks_what_is_loaded(self) -> tuple[SourceFile, ast.AST] | None:
         """`"re" in sys.modules`, `sys.modules.get("typing")`: the import loads a module, and that loads others."""
+        target = self.context.workspace.target
         for file in self.context.workspace.files.values():
             for node in ast.walk(file.tree):
                 if not (isinstance(node, ast.Constant) and isinstance(node.value, str)):
                     continue
                 top = node.value.partition(".")[0]
-                if top not in STANDARD_LIBRARY_MODULES and top != _TYPING_EXTENSIONS:
+                if top != _TYPING_EXTENSIONS and not target.is_of_the_standard_library(
+                    top
+                ):
                     continue
                 parent = self.context.parents.of(file, node)
                 asked: list[ast.expr] = []
@@ -426,7 +428,11 @@ class MarkerImport:
             return False
         return found.kind is SymbolKind.MODULE or (
             found.kind is SymbolKind.EXTERNAL
-            and found.module in (*STANDARD_LIBRARY_MODULES, _TYPING_EXTENSIONS)
+            and (
+                found.module == _TYPING_EXTENSIONS
+                or found.module
+                in self.context.workspace.target.standard_library_modules()
+            )
         )
 
     # ---- the change --------------------------------------------------------------------------------------------

@@ -27,7 +27,6 @@ from riktigrefactor.semantics import (
     Symbol,
     SymbolKind,
 )
-from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.standard_object import (
     CLASS,
     OBJECT,
@@ -1306,8 +1305,10 @@ class TypeHints:
         return (
             origin is not None
             and origin.kind is SymbolKind.EXTERNAL
-            and origin.module.partition(".")[0]
-            in {"typing_extensions", *STANDARD_LIBRARY_MODULES}
+            and (
+                origin.module.partition(".")[0] == "typing_extensions"
+                or self.target.is_of_the_standard_library(origin.module)
+            )
         )
 
     def _type_of_library_call(
@@ -1851,8 +1852,9 @@ class _Annotation:
         return _union([_library(one) for one in accepted])
 
     def _why_it_says_nothing(self, origin: Symbol) -> str:
-        if origin.module.partition(".")[0] in STANDARD_LIBRARY_MODULES | (
-            _TYPING_MODULES
+        if (
+            self.hints.target.is_of_the_standard_library(origin.module)
+            or origin.module.partition(".")[0] in _TYPING_MODULES
         ):
             return "does not say of which class the object is"
         return "is from a package that the tool does not look into"

@@ -27,7 +27,6 @@ from riktigrefactor.semantics import (
     Symbol,
     SymbolKind,
 )
-from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.standard_object import CLASS, OBJECT, TYPE, StandardObject
 from riktigrefactor.workspace import SourceFile
 
@@ -93,7 +92,7 @@ def _star_import_of_an_unknown_module_may_bind(
     return any(
         use.kind == "star-import"
         and use.detail not in context.workspace.modules
-        and use.detail.partition(".")[0] not in STANDARD_LIBRARY_MODULES
+        and not context.workspace.target.is_of_the_standard_library(use.detail)
         for use in module.dynamic_name_uses
     )
 

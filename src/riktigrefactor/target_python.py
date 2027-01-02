@@ -16,8 +16,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 from riktigrefactor import library_of_the_running_python as library
-from riktigrefactor import module_attributes
-from riktigrefactor.python_version import RUNNING_VERSION
+from riktigrefactor import module_attributes, standard_library
 from riktigrefactor.standard_object import Expression, StandardObject, builtin_class
 
 
@@ -190,6 +189,14 @@ class Target:
 
     # ---- names of the standard library ----
 
+    def standard_library_modules(self) -> frozenset[str]:
+        """Without those inside packages, such as `os.path`."""
+        return standard_library.STANDARD_LIBRARY_MODULES
+
+    def is_of_the_standard_library(self, path: str) -> bool:
+        """Whether the first name of the dotted path is that of a standard module, as for `os.path.join`."""
+        return path.partition(".")[0] in self.standard_library_modules()
+
     def is_name_of_a_builtin(self, name: str) -> bool:
         """Not an attribute that the module has as every module does, such as `__name__`."""
         return name in self._names_of_builtins()
@@ -268,7 +275,7 @@ class Target:
         )
 
 
-RUNNING_PYTHON = Target(RUNNING_VERSION)
+RUNNING_PYTHON = Target((sys.version_info[0], sys.version_info[1]))
 
 _GENERATOR_AND_COROUTINE_FLAGS = 0x20 | 0x80 | 0x100 | 0x200
 """CO_GENERATOR, CO_COROUTINE, CO_ITERABLE_COROUTINE, and CO_ASYNC_GENERATOR (see the `inspect` module)."""

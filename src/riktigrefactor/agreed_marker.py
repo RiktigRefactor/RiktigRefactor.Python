@@ -28,7 +28,6 @@ from riktigrefactor.python_version import directories_around, versions_declared
 from riktigrefactor.semantics import OccurrenceRole
 from riktigrefactor.source_files import parts_of, with_parents
 from riktigrefactor.spelled_names import words_of_code_in
-from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.workspace import SourceFile
 
 _FILES_THAT_SAY_WHAT_IS_INSTALLED = ("setup.py", "setup.cfg", "pyproject.toml")
@@ -287,7 +286,7 @@ class ImportFromModuleOfTheWorkspace:
                 imported = workspace.modules.get(module)
                 if (
                     imported is not None
-                    and module not in STANDARD_LIBRARY_MODULES
+                    and not workspace.target.is_of_the_standard_library(module)
                     and parts_of(imported.path) == (*directory, module)
                 ):
                     return True
@@ -302,7 +301,7 @@ class ImportFromModuleOfTheWorkspace:
     def _why_absolute_may_fail(self) -> str | None:
         name = self.marker.module
         top = name.partition(".")[0]
-        if top in STANDARD_LIBRARY_MODULES:
+        if self.context.workspace.target.is_of_the_standard_library(top):
             return f"{top} is also the name of a module of Python"
         if self._may_mean_another_file(name):
             return f"{name} may mean another file"

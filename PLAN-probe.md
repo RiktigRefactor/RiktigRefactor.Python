@@ -26,10 +26,6 @@ Steps 1 to 4 do not change what users see; step 5 changes everything at once, wi
 
 In [target_python.py](src/riktigrefactor/target_python.py), in this order:
 
-1. `STANDARD_LIBRARY_MODULES` in `standard_library.py`.
-   `source_files.py` and `enclosing_project.py` read it before there is a `Workspace`, so `Workspace.load` must pass them its target.
-   Without it, a third-party `tomllib` or `compression` counts as standard, and Add Type Annotation accepts what it must refuse.
-   No test case shows this yet; add one.
 1. The table in `implicit_submodules.py`, which causes wrong accepts for 3.5 and 3.6.
 1. Which code parses: `syntax_trees.parse` also gets pieces of code, such as types in strings, which a newer Python may accept and the target not.
 1. Keywords, for checking a new name: the `keyword` entries of `NOT_MOVED_YET` in [test_only_the_target_knows_its_version.py](tests/test_only_the_target_knows_its_version.py).

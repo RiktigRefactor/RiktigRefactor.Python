@@ -11,7 +11,6 @@ import ast
 import configparser
 import itertools
 import re
-import sys
 import warnings
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
@@ -30,11 +29,12 @@ from riktigrefactor.protocol import (
 )
 from riktigrefactor.setup_script import calls_of_setup
 from riktigrefactor.source_files import files_of_the_program
+from riktigrefactor.target_python import RUNNING_PYTHON
 from riktigrefactor.toml_values import TomlError, read_toml
 from riktigrefactor.version_specifiers import SpecifierError, minor_versions_allowed
 
 OLDEST_VERSION = (3, 5)
-RUNNING_VERSION = (sys.version_info[0], sys.version_info[1])
+RUNNING_VERSION = RUNNING_PYTHON.version
 SETTINGS_FILE = "riktig.toml"
 _PYPROJECT = "pyproject.toml"
 _VERSION = re.compile(r"([0-9]{1,4})\.([0-9]{1,4})(?:\.[0-9]{1,4})?")
@@ -105,7 +105,8 @@ def choose_version(workspace_root: str | Path, option: str | None) -> ChosenVers
     try:
         return _version_that_the_project_names(root)
     except RefusalError:
-        check_is_a_whole_project(root)  # the mistake to correct first
+        # The mistake to correct first. Nothing says yet which Python to ask.
+        check_is_a_whole_project(root, RUNNING_PYTHON)
         raise
 
 

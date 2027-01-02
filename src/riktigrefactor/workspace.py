@@ -326,7 +326,7 @@ class Workspace:
         root_path = Path(root).resolve()
         if not root_path.is_dir():
             raise RequestMistakeError(f"The workspace directory {root} does not exist.")
-        check_is_a_whole_project(root_path)
+        check_is_a_whole_project(root_path, target)
 
         contents_read: dict[str, bytes] = {}
 
@@ -359,6 +359,7 @@ class Workspace:
                     path: (holders[path], candidate.tree)
                     for path, candidate in candidates.items()
                 },
+                target,
             )
             files += [candidates[path] for path in sorted(connected)]
         texts = {}
@@ -398,7 +399,9 @@ class Workspace:
     ) -> Workspace:
         src_is_package = False
         if any(file.path.startswith("src/") for file in files):
-            evidence = evidence_about_src({file.path: file.tree for file in files})
+            evidence = evidence_about_src(
+                {file.path: file.tree for file in files}, target
+            )
             if evidence.of_package is not None and evidence.of_import_root is not None:
                 raise RefusalError(
                     RefusalCodes.AMBIGUOUS_MODULE_NAME,

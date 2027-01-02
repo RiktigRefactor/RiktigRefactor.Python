@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Tuple
 
 from riktigrefactor import syntax_trees
-from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
+from riktigrefactor.target_python import Target
 
 PYTHON_SUFFIXES = (".py", ".pyw")
 STUB_SUFFIX = ".pyi"
@@ -534,7 +534,9 @@ def with_parents(name: str) -> set[str]:
 
 
 def connected_files(
-    source: Mapping[str, ast.Module], held_back: Mapping[str, tuple[str, ast.Module]]
+    source: Mapping[str, ast.Module],
+    held_back: Mapping[str, tuple[str, ast.Module]],
+    target: Target,
 ) -> set[str]:
     """The files held back that source imports, or that import source, directly or through one another.
 
@@ -568,7 +570,7 @@ def connected_files(
             return True
         return any(
             name in names
-            and name.partition(".")[0] not in STANDARD_LIBRARY_MODULES
+            and not target.is_of_the_standard_library(name)
             and not is_in_own_directory(path, name.partition(".")[0])
             for name in imports.absolute
         )
@@ -581,9 +583,7 @@ def connected_files(
             if name not in names
         }
         wanted_names = {
-            name
-            for name in wanted_names
-            if name.partition(".")[0] not in STANDARD_LIBRARY_MODULES
+            name for name in wanted_names if not target.is_of_the_standard_library(name)
         }
         wanted_places = {place for imports in pending for place in imports.relative}
         added = [
@@ -623,7 +623,9 @@ class EvidenceAboutSrc:
     """A file that imports a module of `src` without naming `src`."""
 
 
-def evidence_about_src(source: Mapping[str, ast.Module]) -> EvidenceAboutSrc:
+def evidence_about_src(
+    source: Mapping[str, ast.Module], target: Target
+) -> EvidenceAboutSrc:
     places = _places(source)
     of_package = of_import_root = None
     for path, tree in source.items():
@@ -642,7 +644,7 @@ def evidence_about_src(source: Mapping[str, ast.Module]) -> EvidenceAboutSrc:
                 and (top,) not in places
                 and not is_next_to_the_file
             ):
-                if top not in STANDARD_LIBRARY_MODULES:
+                if not target.is_of_the_standard_library(top):
                     of_import_root = of_import_root or path
     return EvidenceAboutSrc(of_package, of_import_root)
 

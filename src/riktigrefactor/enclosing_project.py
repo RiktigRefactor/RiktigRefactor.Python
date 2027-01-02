@@ -23,7 +23,7 @@ from riktigrefactor.source_files import (
     parts_of,
     python_files,
 )
-from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
+from riktigrefactor.target_python import Target
 
 _PROJECT_FILES = ("pyproject.toml", "setup.py", "setup.cfg")
 _WORD = re.compile(r"\w+")
@@ -44,16 +44,16 @@ class _Surroundings:
     """How many levels of directories below it are looked at; None for all."""
 
 
-def check_is_a_whole_project(root: Path) -> None:
+def check_is_a_whole_project(root: Path, target: Target) -> None:
     """Raises `RequestMistakeError`, which names the directory to open instead."""
-    larger = _larger_project(root)
+    larger = _larger_project(root, target)
     if larger is None:
         return
     why = larger.why
     directory = larger.directory
     while larger is not None:
         directory = larger.directory
-        larger = _larger_project(directory)
+        larger = _larger_project(directory, target)
     raise RequestMistakeError(
         f"The workspace {root} is only a part of a project: {why}. Use {directory} as the workspace."
     )
@@ -67,7 +67,7 @@ def directories_up_to_the_repository(root: Path) -> list[Path]:
     return _directories_between(root, repository)
 
 
-def _larger_project(root: Path) -> _LargerProject | None:
+def _larger_project(root: Path, target: Target) -> _LargerProject | None:
     if _is_repository(root):
         return None
     repository = next(filter(_is_repository, root.parents), None)
@@ -76,7 +76,8 @@ def _larger_project(root: Path) -> _LargerProject | None:
     is_package = _is_package(root) and not _has_a_project_file(root)
     is_part_of_more = project is not None or _is_package(root.parent)
     if is_package and (
-        is_part_of_more or (repository is not None and not _is_an_import_root(root))
+        is_part_of_more
+        or (repository is not None and not _is_an_import_root(root, target))
     ):
         directory = _directory_of_the_package(root)
         return _LargerProject(directory, f"it is a package, {root.name}")
@@ -88,11 +89,11 @@ def _larger_project(root: Path) -> _LargerProject | None:
         return _LargerProject(project, f"it is source code of the project in {project}")
     around = repository or project
     if around is not None:
-        return _project_that_uses(root, _Surroundings(around, None))
+        return _project_that_uses(root, _Surroundings(around, None), target)
     if is_package:
         # Nothing shows where the project ends, so only the nearest files are looked at.
         directory = _directory_of_the_package(root)
-        return _project_that_uses(root, _Surroundings(directory, 1))
+        return _project_that_uses(root, _Surroundings(directory, 1), target)
     return None
 
 
@@ -115,7 +116,7 @@ def _is_package(directory: Path) -> bool:
     return (directory / "__init__.py").is_file()
 
 
-def _is_an_import_root(root: Path) -> bool:
+def _is_an_import_root(root: Path, target: Target) -> bool:
     """Whether a file imports another one by a name that starts at the root, as scripts in one directory do."""
     modules = _Modules(
         path.relative_to(root).as_posix() for path in python_files(root)[0]
@@ -123,7 +124,7 @@ def _is_an_import_root(root: Path) -> bool:
     return any(
         used.import_root == () and not used.is_relative
         for path in sorted(modules.paths)
-        for used in _uses(root / path, path, modules)
+        for used in _uses(root / path, path, modules, target)
     )
 
 
@@ -138,7 +139,7 @@ def _directory_of_the_package(package: Path) -> Path:
 
 
 def _project_that_uses(
-    root: Path, surroundings: _Surroundings
+    root: Path, surroundings: _Surroundings, target: Target
 ) -> _LargerProject | None:
     around = surroundings.directory
     prefix = root.relative_to(around).parts
@@ -150,7 +151,7 @@ def _project_that_uses(
         file = around / path
         is_outside = path in others.paths
         directory = Path(path).parent.parts
-        for used in _uses(file, path, own):
+        for used in _uses(file, path, own, target):
             if not is_outside and len(used.import_root) >= len(prefix):
                 continue  # The import works from the workspace too.
             if others.has_a_nearer_module(used, directory):
@@ -234,7 +235,7 @@ def _is_around(import_root: Parts, directory: Parts) -> bool:
     return directory[: len(import_root)] == import_root
 
 
-def _uses(file: Path, path: str, modules: _Modules) -> Iterator[_Use]:
+def _uses(file: Path, path: str, modules: _Modules, target: Target) -> Iterator[_Use]:
     """What the file imports of the modules. A file that Python cannot read or parse imports nothing."""
     try:
         text = file.read_bytes().decode("utf-8-sig")
@@ -250,8 +251,5 @@ def _uses(file: Path, path: str, modules: _Modules) -> Iterator[_Use]:
         yield _Use(".".join(place), directory, is_relative=True)
     for name in sorted(imports.absolute):
         import_root = modules.import_root(name, directory)
-        if (
-            import_root is not None
-            and name.partition(".")[0] not in STANDARD_LIBRARY_MODULES
-        ):
+        if import_root is not None and not target.is_of_the_standard_library(name):
             yield _Use(name, import_root, is_relative=False)
