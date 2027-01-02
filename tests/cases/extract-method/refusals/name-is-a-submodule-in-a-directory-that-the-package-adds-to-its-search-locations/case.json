@@ -1,0 +1,13 @@
+{
+  "refuse": "function-name-taken",
+  "options": {
+    "newName": "rates"
+  },
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §5.4.2 Submodules",
+    "Python §5.2.1 Regular packages"
+  ],
+  "notes": "The list submodule_search_locations of __spec__ is the package's __path__, so shop.rates is plugins/rates.py, whose import binds the attribute rates of shop over the new function.",
+  "minimumPythonVersion": "3.6"
+}

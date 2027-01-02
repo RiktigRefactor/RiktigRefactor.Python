@@ -146,7 +146,7 @@ def _from_the_workspace(
     workspace = context.workspace
     if workspace_mentions_the_path_of_a_package(workspace):
         raise ImportMayFailError(
-            "code names __path__, which decides where the modules of a package are found, so the import may find "
+            "code names __path__ or submodule_search_locations, which decides where the modules of a package are found, so the import may find "
             "another file"
         )
     header = file.tree.body[: length_of_header(file.tree.body)]
