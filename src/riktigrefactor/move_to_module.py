@@ -116,6 +116,7 @@ _FUNCTIONS_THAT_SEE_THE_MODULE = SuspectPaths(
     "builtins.__import__",
     "builtins.compile",
 )
+_ATTRIBUTES_GIVING_THE_FILE = frozenset({"co_filename", "f_code"})
 _LOGGING_METHOD_NAMES = frozenset(
     {
         "debug",
@@ -340,6 +341,10 @@ class _Move:
                 raise depends("may log or warn, which records the module")
             if "f_globals" in attribute_names_spelled_by(node):
                 raise depends("reads f_globals, which may be those of its module")
+            if not _ATTRIBUTES_GIVING_THE_FILE.isdisjoint(
+                attribute_names_spelled_by(node)
+            ):
+                raise depends("reads the code of a frame, which has the file's name")
             seen_by = suspect_used_by(
                 self.context, self.source, node, _FUNCTIONS_THAT_SEE_THE_MODULE
             )

@@ -12,7 +12,6 @@ Run only on the last 4 minor versions (3.12 to 3.15 now), to use newer Python, a
   - `names_set_by_spelling.py` and `semantics.py` find code that sets globals by spelling first, and by `uses_of` only for other names; `uses_of` alone would read every workspace twice.
 - Bug: still accepted:
   - Inline Function where `setattr` or a patch replaces the function through a variable, parameter, or loop variable holding its module.
-  - Move to Module of a function that reads `tb_frame.f_code.co_filename`.
   - Remove Unused Returned Value where code outside the class replaces its lock: `setattr(owner, "_lo" + "ck", Swallow())`; `_sets_attributes_only_by_assignment` in `context_managers.py` looks only inside the class.
 - Bug: [decide about a file that the program runs with `exec`](https://github.com/RiktigRefactor/RiktigRefactor.Python/issues/109), which Extract Method and Rename can break.
 - Later: [decide whether Extract Method refuses in code that `__del__` runs](https://github.com/RiktigRefactor/RiktigRefactor.Python/issues/105).

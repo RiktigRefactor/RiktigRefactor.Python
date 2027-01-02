@@ -1918,6 +1918,26 @@ OTHER_PROGRAMS = {
             {"newName": "n", "allOccurrences": True, "allowAttributeReads": True},
         ),
     ),
+    "the file of a traceback, in a moved function": (
+        "body-depends-on-its-module",
+        Program(
+            "move-to-module",
+            {
+                "other.py": "",
+                "main.py": """\
+                    import other
+                    def first():  # |first
+                        try:
+                            int("x")
+                        except ValueError as error:
+                            name = error.__traceback__.tb_frame.f_code.co_filename
+                            return name.endswith("main.py")
+                    print(first())
+                    """
+            },
+            {"target": "other"},
+        ),
+    ),
 }
 
 
