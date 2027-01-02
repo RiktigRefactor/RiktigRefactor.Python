@@ -16,7 +16,6 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 from riktigrefactor.name_locations import words_in_text
-from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.target_python import Target
 from riktigrefactor.workspace import SourceFile
 
@@ -204,7 +203,7 @@ class UsesOfPaths:
         if not (isinstance(argument, ast.Constant) and isinstance(argument.value, str)):
             return
         path = argument.value
-        if "." in path and _is_of_python(path):
+        if "." in path and self._target.is_of_the_standard_library(path):
             self._places.setdefault(path, {})[id(argument)] = _Place(file, argument)
 
     def _value_of_name(self, place: _Place) -> _Value:
@@ -471,7 +470,9 @@ class UsesOfPaths:
                 for place in places_of_name.get(name, [])
             }
             for other, found in self._places.items():
-                if other.endswith(f".{name}") and not _is_of_python(other):
+                if other.endswith(
+                    f".{name}"
+                ) and not self._target.is_of_the_standard_library(other):
                     places.update(found)
             for place in places.values():
                 yield Use(
@@ -494,10 +495,6 @@ _NOTHING = _Value(frozenset(), frozenset(), False)
 _NOTHING_KNOWN = _Value(frozenset(), frozenset(), True)
 
 
-def _is_of_python(path: str) -> bool:
-    return path.partition(".")[0] in STANDARD_LIBRARY_MODULES
-
-
 @functools.lru_cache(maxsize=None)
 def _names_of_path(target: Target, path: str) -> frozenset[str]:
     """The path, and that of the module of Python which it is: `dataclasses.inspect` is `inspect`.
@@ -516,9 +513,9 @@ def _names_of_path(target: Target, path: str) -> frozenset[str]:
 
 def _names_of_member(target: Target, path: str) -> frozenset[str]:
     holder, _, name = path.rpartition(".")
-    if name.lstrip("_") not in STANDARD_LIBRARY_MODULES:
+    if not target.is_of_the_standard_library(name.lstrip("_")):
         return frozenset({path})
-    if not _is_of_python(path):
+    if not target.is_of_the_standard_library(path):
         return frozenset({path, name})
     found = target.standard_object(holder, name)
     return frozenset({path, *([found.name] if found and found.is_module else [])})

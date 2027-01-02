@@ -18,7 +18,6 @@ from riktigrefactor.dynamic_access import (
 )
 from riktigrefactor.names_in_strings import global_may_be_rebound
 from riktigrefactor.semantics import Symbol, SymbolKind
-from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.strings_as_types import is_in_a_type_hint
 from riktigrefactor.uses_of_paths import SuspectPaths, Use
 from riktigrefactor.workspace import SourceFile
@@ -133,7 +132,7 @@ def _is_certainly_no_text(
         origin is not None
         and not origin.name
         and origin.kind is SymbolKind.EXTERNAL
-        and origin.module.partition(".")[0] in STANDARD_LIBRARY_MODULES
+        and context.workspace.target.is_of_the_standard_library(origin.module)
     ):
         return True
     families = class_families(context)
@@ -161,7 +160,7 @@ def _may_be_based_on_text(
             module, _ = path = _path_of(origin)
             if (
                 path in _CLASSES_OF_TEXT
-                or module.partition(".")[0] not in STANDARD_LIBRARY_MODULES
+                or not context.workspace.target.is_of_the_standard_library(module)
             ):
                 return True
     return False

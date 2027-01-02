@@ -27,7 +27,6 @@ from riktigrefactor.semantics import (
     Symbol,
     SymbolKind,
 )
-from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.uses_of_paths import SuspectPaths
 from riktigrefactor.workspace import SourceFile
 
@@ -200,6 +199,7 @@ class AnnotationReaders:
     def module_from_elsewhere(self) -> Reader | None:
         """The first import of a module that is neither in the workspace nor in the standard library."""
         own = {_top(name) for name in self.context.workspace.modules}
+        target = self.context.workspace.target
         for file in self.context.workspace.files.values():
             for node in ast.walk(file.tree):
                 names: list[str] = []
@@ -208,8 +208,8 @@ class AnnotationReaders:
                 elif isinstance(node, ast.ImportFrom) and node.level == 0:
                     names = [node.module or ""]
                 for name in names:
-                    if _top(name) not in own and _top(name) not in (
-                        STANDARD_LIBRARY_MODULES
+                    if _top(name) not in own and not target.is_of_the_standard_library(
+                        name
                     ):
                         return Reader(
                             f"the library {_top(name)}", file.location_of_node(node)

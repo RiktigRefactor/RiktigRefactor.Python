@@ -26,7 +26,6 @@ from riktigrefactor.module_window import code_that_may_use_before
 from riktigrefactor.names_in_strings import global_may_be_rebound, path_naming_global
 from riktigrefactor.protocol import Location
 from riktigrefactor.semantics import Occurrence, OccurrenceRole, Symbol, SymbolKind
-from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.workspace import SourceFile
 
 _BUILTINS_THAT_SITE_ADDS = {"copyright", "credits", "exit", "help", "license", "quit"}
@@ -170,7 +169,7 @@ def why_name_may_not_be_the_builtin(
         return replaced[0]
     for use in context.bindings.module_of_file(file.path).dynamic_name_uses:
         is_standard_module = (
-            use.detail.partition(".")[0] in STANDARD_LIBRARY_MODULES
+            context.workspace.target.is_of_the_standard_library(use.detail)
             and use.detail not in context.workspace.modules
         )
         if use.kind == "star-import" and not is_standard_module:
@@ -520,7 +519,7 @@ def _may_have_global(
         file is None
         or f"{module_name}.{name}" in context.workspace.modules
         or name in names_of_submodules(context.workspace, file)
-        or module_name.partition(".")[0] in STANDARD_LIBRARY_MODULES
+        or context.workspace.target.is_of_the_standard_library(module_name)
         or file_that_a_new_import_may_mean(context, importer, file) is not None
     ):
         return True

@@ -36,7 +36,6 @@ from riktigrefactor.semantics import (
     Symbol,
     SymbolKind,
 )
-from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.standard_object import builtin_class
 from riktigrefactor.uses_of_paths import SuspectPaths, Use
 from riktigrefactor.workspace import SourceFile
@@ -503,7 +502,9 @@ class _Search:
         return (
             origin is not None
             and origin.kind is SymbolKind.EXTERNAL
-            and origin.module.partition(".")[0] not in STANDARD_LIBRARY_MODULES
+            and not self.context.workspace.target.is_of_the_standard_library(
+                origin.module
+            )
         )
 
     def is_method_of_a_library(self, file: SourceFile, callee: ast.Attribute) -> bool:

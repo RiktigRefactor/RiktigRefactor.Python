@@ -58,7 +58,6 @@ from riktigrefactor.semantics import (
     is_dunder_name,
 )
 from riktigrefactor.spelled_names import words_of_code
-from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.standard_object import StandardObject
 from riktigrefactor.strings_as_types import (
     is_in_a_type_hint,
@@ -920,9 +919,12 @@ class ClassFamilies:
             origin = origin_of_expression(self.context, file, node)
             if origin is None:
                 return False
-            if origin.kind is SymbolKind.EXTERNAL and origin.module.partition(".")[
-                0
-            ] in {"pytest", *STANDARD_LIBRARY_MODULES}:
+            if origin.kind is SymbolKind.EXTERNAL and (
+                origin.module.partition(".")[0] == "pytest"
+                or self.context.workspace.target.is_of_the_standard_library(
+                    origin.module
+                )
+            ):
                 continue
             if origin.kind is not SymbolKind.BUILTIN:
                 return False

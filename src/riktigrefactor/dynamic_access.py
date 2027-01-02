@@ -25,7 +25,6 @@ from riktigrefactor.semantics import (
     attribute_names_spelled_by,
     is_dunder_name,
 )
-from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.star_imports import (
     globals_given_by_star_imports,
     is_of_one_module_of_the_workspace,
@@ -1445,11 +1444,11 @@ _STANDARD_MODULES_THAT_GIVE_OTHERS = {
 }  # fmt: skip
 
 
-def _is_a_module_that_gives_no_other(module: str) -> bool:
+def _is_a_module_that_gives_no_other(target: Target, module: str) -> bool:
     """A module of the standard library, such as `operator`, whose members lead to no global of the workspace."""
     top = module.partition(".")[0]
     return (
-        top in STANDARD_LIBRARY_MODULES
+        target.is_of_the_standard_library(module)
         and top not in _STANDARD_MODULES_THAT_GIVE_OTHERS
     )
 
@@ -1464,7 +1463,9 @@ def _may_be_one_of_the_modules(
             symbol.module in modules
             if symbol.kind is SymbolKind.MODULE
             else symbol.kind is SymbolKind.EXTERNAL
-            and not _is_a_module_that_gives_no_other(symbol.module)
+            and not _is_a_module_that_gives_no_other(
+                context.workspace.target, symbol.module
+            )
         )
         for symbol in context.bindings.meanings.of_expression(file, node).possible
     )

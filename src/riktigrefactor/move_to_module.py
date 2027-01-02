@@ -85,7 +85,6 @@ from riktigrefactor.source_statements import (
     statement_fills_its_lines,
     statement_start,
 )
-from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.strings_as_types import check_no_string_names_as_a_type
 from riktigrefactor.suspect_calls import may_use_a_stored_suspect, suspect_used_by
 from riktigrefactor.target_python import DoesNotCompileError
@@ -1038,7 +1037,7 @@ def path_of_new_module(workspace: Workspace, source: SourceFile, name: str) -> s
         )
     for other_name in names_the_path_may_be_imported_as(path):
         if "." not in other_name and (
-            other_name in STANDARD_LIBRARY_MODULES
+            workspace.target.is_of_the_standard_library(other_name)
             or workspace.target.has_module(other_name)
         ):
             raise unusable(

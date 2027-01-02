@@ -10,7 +10,6 @@ from collections.abc import Iterator
 from riktigrefactor.dynamic_access import AnalyzedWorkspace
 from riktigrefactor.frames_of_python import dotted_path_of
 from riktigrefactor.semantics import Symbol, SymbolKind
-from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.workspace import SourceFile
 
 _ATTRIBUTES_THAT_ARE_TEXT = {"__doc__", "__module__", "__name__", "__qualname__"}
@@ -111,4 +110,6 @@ def _is_builtin_or_standard(
     if symbol is not None and symbol.kind is SymbolKind.BUILTIN:
         return True
     path = dotted_path_of(context, file, node)
-    return path is not None and path.partition(".")[0] in STANDARD_LIBRARY_MODULES
+    return path is not None and context.workspace.target.is_of_the_standard_library(
+        path
+    )

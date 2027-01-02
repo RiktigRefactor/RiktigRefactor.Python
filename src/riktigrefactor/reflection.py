@@ -32,7 +32,6 @@ from riktigrefactor.semantics import (
 )
 from riktigrefactor.source_files import without_suffix
 from riktigrefactor.spelled_names import words_of_code
-from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.standard_object import CLASS, MODULE
 from riktigrefactor.strings_as_types import is_in_a_type_hint
 from riktigrefactor.suspect_calls import uses_at
@@ -487,15 +486,16 @@ def _why_import_is_reflective(
                 DynamicAccess.IMPORT_MODULE,
                 f"the import of {module}, which may be a file of the workspace,",
             )
+    target = context.workspace.target
     if isinstance(node, ast.Import):
         found = next(
-            (a.name for a in node.names if _is_reflective_module(a.name)), None
+            (a.name for a in node.names if _is_reflective_module(target, a.name)), None
         )
     elif node.level:
         found = None
     else:
         module = node.module or ""
-        found = module if _is_reflective_module(module) else None
+        found = module if _is_reflective_module(target, module) else None
         for alias in node.names:
             is_whole_module = alias.name == "*" and (
                 module in _HARMLESS_NAMES_OF_MODULES
@@ -548,16 +548,19 @@ def _may_be_a_file_of_the_workspace(context: AnalyzedWorkspace, module: str) -> 
     `sys.path.insert(0, "lib")`, or for a script beside it. One at the root is what the import means.
     """
     top = module.partition(".")[0]
-    if top not in STANDARD_LIBRARY_MODULES or top in context.workspace.modules:
+    if (
+        not context.workspace.target.is_of_the_standard_library(module)
+        or top in context.workspace.modules
+    ):
         return False
     return top in _parts_of_paths(context)
 
 
-def _is_reflective_module(name: str) -> bool:
+def _is_reflective_module(target: Target, name: str) -> bool:
     if name in _HARMLESS_NAMES_OF_MODULES:
         return False
     top, _, rest = name.partition(".")
-    if top != "__main__" and top not in STANDARD_LIBRARY_MODULES:
+    if top != "__main__" and not target.is_of_the_standard_library(name):
         return False
     return top not in HARMLESS_STANDARD_MODULES or rest.partition(".")[
         0
@@ -569,13 +572,15 @@ def _is_reflective_member(target: Target, module: str, name: str) -> bool:
         return name not in _HARMLESS_NAMES_OF_MODULES[module]
     if name in _REFLECTIVE_NAMES_OF_MODULES.get(module, ()):
         return True
-    if module.partition(".")[0] not in STANDARD_LIBRARY_MODULES:
+    if not target.is_of_the_standard_library(module):
         return False
     if name.startswith("_") and not is_dunder_name(name):
         return True
     member = target.standard_object(module, name)
     return (
-        member is not None and member.is_module and _is_reflective_module(member.name)
+        member is not None
+        and member.is_module
+        and _is_reflective_module(target, member.name)
     )
 
 
@@ -705,7 +710,7 @@ def _standard_member_of_path(target: Target, path: str) -> tuple[str, str] | Non
     parts = path.split(".")
     for end in range(len(parts) - 1, 0, -1):
         module = ".".join(parts[:end])
-        if parts[0] in STANDARD_LIBRARY_MODULES and (
+        if target.is_of_the_standard_library(module) and (
             end == 1
             or target.kind_of_member(".".join(parts[: end - 1]), parts[end - 1])
             == MODULE
@@ -743,7 +748,7 @@ def _standard_module_named_by(
         if symbol is None or symbol.kind is not SymbolKind.EXTERNAL:
             continue
         if not symbol.name:
-            if symbol.module.partition(".")[0] in STANDARD_LIBRARY_MODULES:
+            if context.workspace.target.is_of_the_standard_library(symbol.module):
                 return symbol.module
             continue
         found = standard_object(context, symbol)
@@ -760,7 +765,7 @@ def is_standard_module(
     if (
         origin is None
         or origin.kind is not SymbolKind.EXTERNAL
-        or origin.module.partition(".")[0] not in STANDARD_LIBRARY_MODULES
+        or not context.workspace.target.is_of_the_standard_library(origin.module)
         or _may_be_a_file_of_the_workspace(context, origin.module)
     ):
         return False
@@ -886,7 +891,7 @@ def _is_call_of_builtin(
 
 def imports_other_packages(context: AnalyzedWorkspace) -> bool:
     """Whether a file imports something that is neither of the workspace nor of the standard library, apart from pytest."""
-    known = {"pytest", *STANDARD_LIBRARY_MODULES}
+    known = {"pytest", *context.workspace.target.standard_library_modules()}
     known.update(name.partition(".")[0] for name in context.workspace.modules)
     for file in context.workspace.files.values():
         for node in ast.walk(file.tree):

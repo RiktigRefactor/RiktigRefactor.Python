@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from riktigrefactor.protocol import RefusalError
+from riktigrefactor.protocol import RefusalError, RequestMistakeError
 from riktigrefactor.target_python import (
     RUNNING_PYTHON,
     CompiledScope,
@@ -53,6 +53,34 @@ def test_an_edited_workspace_has_the_same_target():
     )
 
     assert workspace.with_texts({"main.py": "x = 2\n"}).target is python_3_6
+
+
+class TargetWithoutTomllib(Target):
+    """As before Python 3.11, where `tomllib` is another package or a file of the project."""
+
+    def standard_library_modules(self) -> frozenset[str]:
+        return super().standard_library_modules() - {"tomllib"}
+
+
+def test_the_target_says_what_an_import_means_while_loading(tmp_path):
+    (tmp_path / "main.py").write_bytes(b"import tomllib\n")
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "__init__.py").write_bytes(b"")
+    (tmp_path / "src" / "tomllib.py").write_bytes(b"")
+
+    workspace = Workspace.load(tmp_path, TargetWithoutTomllib((3, 10)))
+
+    assert workspace.file("src/tomllib.py").module_name == "tomllib"
+
+
+def test_the_target_says_what_an_import_from_outside_the_workspace_means(tmp_path):
+    (tmp_path / ".git").mkdir()
+    (tmp_path / "main.py").write_bytes(b"import tomllib\n")
+    (tmp_path / "lib").mkdir()
+    (tmp_path / "lib" / "tomllib.py").write_bytes(b"")
+
+    with pytest.raises(RequestMistakeError, match="imports tomllib from it"):
+        Workspace.load(tmp_path / "lib", TargetWithoutTomllib((3, 10)))
 
 
 def scope_in(scope: CompiledScope, name: str) -> CompiledScope:

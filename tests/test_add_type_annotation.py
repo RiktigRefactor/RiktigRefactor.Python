@@ -68,6 +68,23 @@ def test_a_nested_function_may_return_something():
     assert _add(program).startswith("def work() -> None:")
 
 
+def test_a_library_with_the_name_of_a_module_of_later_pythons_may_read_types():
+    class TargetWithoutTomllib(Target):
+        def standard_library_modules(self) -> frozenset[str]:
+            return super().standard_library_modules() - {"tomllib"}
+
+    program = (
+        "import tomllib\n"
+        "def price(^text): return float(text)\n"
+        "tomllib.loads('price = 1.5', parse_float=price)\n"
+    )
+
+    found = _add(program, target=TargetWithoutTomllib((3, 10)), type="str")
+
+    assert found.startswith("annotations-may-be-read")
+    assert "the library tomllib" in found
+
+
 @_BEFORE_PYTHON_3_14
 @pytest.mark.parametrize(
     "type_",

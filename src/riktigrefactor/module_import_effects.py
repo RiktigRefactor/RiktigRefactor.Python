@@ -12,7 +12,6 @@ from riktigrefactor.implicit_submodules import submodule_that_the_program_may_mi
 from riktigrefactor.semantics import is_dunder_name, mangled_name
 from riktigrefactor.source_files import names_the_path_may_be_imported_as, parts_of
 from riktigrefactor.spelled_names import words_of_code
-from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.standard_object import MODULE
 from riktigrefactor.target_python import Target
 from riktigrefactor.workspace import SourceFile, Workspace
@@ -111,7 +110,7 @@ def is_listed_standard_module(workspace: Workspace, module: str) -> bool:
     is_shadowed = any(parts_of(path)[-1:] == (top,) for path in workspace.files)
     return (
         module in STANDARD_MODULES_WITHOUT_IMPORT_EFFECTS
-        and top in STANDARD_LIBRARY_MODULES
+        and workspace.target.is_of_the_standard_library(module)
         and not is_shadowed
     )
 

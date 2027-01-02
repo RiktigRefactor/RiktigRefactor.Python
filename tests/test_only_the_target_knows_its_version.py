@@ -13,7 +13,11 @@ import riktigrefactor
 
 PACKAGE = Path(riktigrefactor.__file__).parent
 TARGET = "target_python"
-LIBRARY_ANSWERS = {"library_of_the_running_python", "module_attributes"}
+LIBRARY_ANSWERS = {
+    "library_of_the_running_python",
+    "module_attributes",
+    "standard_library",
+}
 """The modules whose answers `Target` gives."""
 MODULES_THAT_TELL_ABOUT_THE_RUNNING_PYTHON = {
     "builtins",
@@ -37,7 +41,6 @@ ABOUT_THE_RUNNING_PYTHON = {
     ("newer_syntax", "version_info"),
     ("older_python", "inspect"),  # it cleans docstrings for `get_docstring`
     ("older_python", "version_info"),
-    ("python_version", "version_info"),
     ("source_files", "version_info"),
     ("string_enum", "version_info"),
     ("syntax_trees", "version_info"),
@@ -60,8 +63,6 @@ NOT_MOVED_YET = {
     ("reorder_parameters", "keyword"),
     ("simplify_constant_condition", "compile"),
     ("soft_keywords", "keyword"),
-    ("standard_library", "stdlib_module_names"),
-    ("standard_library", "version_info"),
 }
 
 
@@ -99,3 +100,21 @@ def test_no_other_module_asks_the_running_python():
     }
 
     assert found == allowed
+
+
+def test_only_the_target_uses_the_modules_that_answer_for_it():
+    users = {
+        path.stem
+        for path in PACKAGE.glob("*.py")
+        if path.stem not in LIBRARY_ANSWERS
+        for node in ast.walk(ast.parse(path.read_bytes()))
+        if isinstance(node, (ast.Import, ast.ImportFrom))
+        for alias in node.names
+        for name in [
+            *(getattr(node, "module", None) or "").split("."),
+            *alias.name.split("."),
+        ]
+        if name in LIBRARY_ANSWERS
+    }
+
+    assert users == {TARGET}
