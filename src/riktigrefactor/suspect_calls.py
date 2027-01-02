@@ -207,7 +207,9 @@ def stored_suspect_that_it_may_call(
     context: AnalyzedWorkspace, file: SourceFile, call: ast.Call, suspects: SuspectPaths
 ) -> Use | None:
     """Where the workspace uses one of the suspects without calling it, when the call may call what holds it then."""
-    return next(_stored_suspects_that_it_may_be(context, file, call.func, suspects), None)
+    return next(
+        _stored_suspects_that_it_may_be(context, file, call.func, suspects), None
+    )
 
 
 def may_call_with_other_arguments(

@@ -1564,7 +1564,7 @@ OTHER_PROGRAMS = {
                     def first():  # |first
                         log("x")
                     first()
-                    """
+                    """,
             },
             {"target": "other"},
         ),
@@ -2255,7 +2255,7 @@ HARMLESS = {
                 def show():
                     return smallest([2, 1])  # [smallest([2, 1])]
                 print(show(), RED)
-                """
+                """,
         },
     ),
     "an index given to a call, in an inlined function, where a variable holds sys._getframe": Program(
@@ -2308,7 +2308,7 @@ HARMLESS = {
                     # ]
                     return len(found)
                 print(count(ast.parse("1")), WORDS, NAME)
-                """
+                """,
         },
         {"newName": "nodes_of"},
     ),
