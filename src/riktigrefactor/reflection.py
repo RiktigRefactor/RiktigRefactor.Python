@@ -31,6 +31,7 @@ from riktigrefactor.semantics import (
     is_dunder_name,
 )
 from riktigrefactor.source_files import without_suffix
+from riktigrefactor.spelled_names import words_of_code
 from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.standard_object import CLASS, MODULE
 from riktigrefactor.strings_as_types import is_in_a_type_hint
@@ -260,11 +261,7 @@ def _attributes_giving_hinted_classes(context: AnalyzedWorkspace) -> set[str]:
     """`show.registry` of `functools.singledispatch`, `field.type` of a dataclass, and `parameter.annotation` of
     `inspect.signature`, where the workspace uses those.
     """
-    words = {
-        word
-        for file in context.workspace.files.values()
-        for word in re.findall(r"\w+", file.text)
-    }
+    words = words_of_code(context.workspace)
     found = set()
     if words & {"singledispatch", "singledispatchmethod"}:
         found |= {"dispatch", "registry"}
@@ -700,10 +697,7 @@ def _is_path_of_a_trusted_object(context: AnalyzedWorkspace, path: str) -> bool:
 
 def _may_patch(context: AnalyzedWorkspace) -> bool:
     """Also `requests.patch` is a function of that name."""
-    return any(
-        not _WORDS_OF_PATCHING.isdisjoint(re.findall(r"\w+", file.text))
-        for file in context.workspace.files.values()
-    )
+    return not _WORDS_OF_PATCHING.isdisjoint(words_of_code(context.workspace))
 
 
 def _standard_member_of_path(target: Target, path: str) -> tuple[str, str] | None:
