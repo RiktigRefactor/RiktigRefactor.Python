@@ -21,8 +21,7 @@ from riktigrefactor.workspace import Workspace
 def refactor(tmp_path):
     def run(refactoring, request_class, program: str, target: Target):
         (tmp_path / "main.py").write_bytes(program.encode())
-        workspace = Workspace.load(tmp_path)
-        workspace.target = target
+        workspace = Workspace.load(tmp_path, target)
         result = refactoring(
             request_class("main.py", Position(1, 1), experimental=True), workspace
         )
