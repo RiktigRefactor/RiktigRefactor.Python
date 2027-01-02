@@ -1,7 +1,6 @@
 name: Dependabot auto-merge
 
 # Merges a Dependabot pull request once every check on it has passed.
-# Runs after the CI workflow finishes.
 on:
   workflow_run:
     workflows:

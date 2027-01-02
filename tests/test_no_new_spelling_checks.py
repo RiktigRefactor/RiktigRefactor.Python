@@ -42,7 +42,6 @@ OTHER_NAMES = [
 REPORTED_AS = {name: family for family, names in FAMILIES.items() for name in names}
 REPORTED_AS.update({name: name for name in OTHER_NAMES})
 
-# Functions that return how a node is spelled.
 SPELLING_FUNCTIONS = {
     "_last_name",
     "_names_spelled_by",
