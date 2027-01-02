@@ -1,5 +1,6 @@
-"""Finds where a regular expression matches, for `time_limited_matching.py`, which also runs this file by itself as a
-program, so it imports only standard modules.
+"""Finds where a regular expression matches.
+
+`time_limited_matching.py` starts a process with this module alone, so that it starts quickly.
 """
 
 from __future__ import annotations
@@ -66,9 +67,12 @@ SEARCHES = {
 }
 
 
-if __name__ == "__main__":
+def answer_request() -> None:
+    """In the process that `time_limited_matching.py` starts."""
     request = json.loads(sys.stdin.read())
+    pattern = re.compile(request["pattern"], request["flags"])
+    target = request["target"]
     found = SEARCHES[request["search"]](
-        re.compile(request["pattern"], request["flags"]), request["text"], request["target"] and tuple(request["target"])
+        pattern, request["text"], None if target is None else (target[0], target[1])
     )
     sys.stdout.write(json.dumps(found))

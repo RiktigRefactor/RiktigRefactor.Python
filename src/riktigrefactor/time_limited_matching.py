@@ -12,9 +12,16 @@ import sys
 from pathlib import Path
 from typing import Callable, List, Optional, Tuple
 
-from riktigrefactor import pattern_matching
-
 SECONDS_FOR_MATCHING = 10
+# Without the `__init__.py` of the package, which imports much more.
+_START = (
+    "import sys, types; "
+    "package = types.ModuleType('riktigrefactor'); "
+    "package.__path__ = [sys.argv[1]]; "
+    "sys.modules['riktigrefactor'] = package; "
+    "from riktigrefactor.pattern_matching import answer_request; "
+    "answer_request()"
+)
 _ESCAPES_AND_STARTS_OF_GROUPS = re.compile(r"\\.|\(\?", re.DOTALL)
 
 Span = Tuple[int, int]
@@ -43,7 +50,7 @@ def spans_found(
     }
     try:
         done = subprocess.run(
-            [sys.executable, "-I", "-S", str(Path(pattern_matching.__file__))],
+            [sys.executable, "-I", "-S", "-c", _START, str(Path(__file__).parent)],
             input=json.dumps(request).encode("ascii"),
             capture_output=True,
             timeout=SECONDS_FOR_MATCHING,
