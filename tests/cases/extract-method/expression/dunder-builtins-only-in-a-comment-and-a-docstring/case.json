@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "doubled"
+  },
+  "spec": [
+    "Python §4.2.3 Builtins and restricted execution"
+  ],
+  "minimumPythonVersion": "3.6"
+}

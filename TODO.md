@@ -48,7 +48,7 @@ From the passes of 2026-12-30; attacks are in the [corpus](docs/corpus.md) with 
 - State on a moved function when its module is loaded twice other than as script and import (`runpy`, two paths, deletion from `sys.modules`).
   - ⭐ O4: Document it: a module loaded twice on purpose has two of everything.
   - ❌ O5: Refuse moves wherever `runpy`, file loading by `importlib`, or `sys.modules` deletion occurs: refuses every plugin loader.
-- Extract Method refuses every selection in a workspace that spells `__builtins__`, since a function keeps the builtins of its `def` time.
+- Extract Method refuses every selection in a workspace whose code spells `__builtins__`, since a function keeps the builtins of its `def` time.
   - ⭐ O6: Keep it: the word is rare, and nothing narrower is proven.
   - ❌ O7: Refuse only where the module binds it: other ways to set it need their own search.
   - ❌ O8: Document it: the program would run with builtins that its author replaced on purpose, as a sandbox does.
@@ -114,7 +114,7 @@ Delete suppressions a few kinds at a time; unneeded ones are not reported.
 General:
 
 - The checks of 2026-12-30 are broad on purpose, and refuse:
-  - Extract Method: every selection where the workspace spells `__builtins__`.
+  - Extract Method: every selection where code of the workspace spells `__builtins__`.
   - Extractions and moves: every call of `namedtuple`, `Enum`, `TypeVar` and relatives.
   - `createTarget`: every workspace that lists files.
   - Rename: a local that an annotation names under the future import, even in a function, where nothing reads it.
