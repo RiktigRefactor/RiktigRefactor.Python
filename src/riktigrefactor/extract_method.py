@@ -84,7 +84,7 @@ from riktigrefactor.source_statements import (
     statement_start,
     string_continuation_lines,
 )
-from riktigrefactor.spelled_names import is_spelled_nowhere
+from riktigrefactor.spelled_names import is_spelled_nowhere, words_of_code
 from riktigrefactor.verification import verify_edits
 from riktigrefactor.workspace import SourceFile, Workspace
 
@@ -215,13 +215,13 @@ class _MethodExtraction(Extraction):
 
     def check_builtins_are_those_of_the_enclosing_function(self) -> None:
         """A function keeps the builtins that its module has when its `def` runs, and the new one's runs at another time
-        than that of the function around the selection. Only a workspace that spells `__builtins__` nowhere is known
+        than that of the function around the selection. Only a workspace whose code spells `__builtins__` nowhere is known
         not to replace them.
         """
-        if not is_spelled_nowhere(self.workspace, "__builtins__"):
+        if "__builtins__" in words_of_code(self.workspace):
             raise self.refuse(
                 Codes.DYNAMIC_SCOPE_ACCESS,
-                "The workspace spells __builtins__, so a module may replace its builtins; the new function is defined at "
+                "Code of the workspace spells __builtins__, so a module may replace its builtins; the new function is defined at "
                 "another time than the code that it holds, and could get other ones.",
             )
 

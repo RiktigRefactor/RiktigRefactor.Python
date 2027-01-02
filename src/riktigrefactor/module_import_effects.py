@@ -11,6 +11,7 @@ from typing import Union
 from riktigrefactor.implicit_submodules import submodule_that_the_program_may_miss
 from riktigrefactor.semantics import is_dunder_name, mangled_name
 from riktigrefactor.source_files import names_the_path_may_be_imported_as, parts_of
+from riktigrefactor.spelled_names import words_of_code
 from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.standard_object import MODULE
 from riktigrefactor.target_python import Target
@@ -807,7 +808,7 @@ def names_of_submodules(workspace: Workspace, file: SourceFile) -> SubmoduleName
     Any entry `name` or `name.<suffix>` of the directory can be imported as `pkg.name`: a directory of data files or
     of only `__pycache__` is a namespace package, and a `.pyc` without source or an extension module is a module.
     Code that changes `__path__`, or sets it to make a plain module a package, can add any directory, so where the
-    workspace mentions `__path__` at all, every name may be one of a submodule.
+    code of the workspace uses `__path__`, or the same list in `__spec__`, at all, every name may be one of a submodule.
     """
     names = set()
     if file.is_package_initializer:
@@ -832,7 +833,7 @@ def names_of_submodules(workspace: Workspace, file: SourceFile) -> SubmoduleName
                     for prefix in prefixes
                     if module.startswith(prefix)
                 }
-    return SubmoduleNames(names, workspace_mentions_the_path_of_a_package(workspace))
+    return SubmoduleNames(names, code_may_change_the_path_of_a_package(workspace))
 
 
 def _names_of_entries(directory: Path) -> set[str]:
@@ -842,15 +843,12 @@ def _names_of_entries(directory: Path) -> set[str]:
     return {entry.name.partition(".")[0] for entry in directory.iterdir()}
 
 
-def workspace_mentions_the_path_of_a_package(workspace: Workspace) -> bool:
-    cached = workspace.analysis_cache.get("mentions __path__")
-    if cached is None:
-        texts = [file.text for file in workspace.files.values()]
-        cached = any(
-            "__path__" in text for text in texts + list(workspace.scripts.values())
-        )
-        workspace.analysis_cache["mentions __path__"] = cached
-    return cached
+_NAMES_OF_THE_PATH_OF_A_PACKAGE = {"__path__", "submodule_search_locations"}
+"""The second, of the package's `__spec__`, is the same list."""
+
+
+def code_may_change_the_path_of_a_package(workspace: Workspace) -> bool:
+    return not _NAMES_OF_THE_PATH_OF_A_PACKAGE.isdisjoint(words_of_code(workspace))
 
 
 def workspace_makes_imports_lazy(workspace: Workspace) -> SourceFile | None:

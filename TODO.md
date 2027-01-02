@@ -48,7 +48,7 @@ From the passes of 2026-12-30; attacks are in the [corpus](docs/corpus.md) with 
 - State on a moved function when its module is loaded twice other than as script and import (`runpy`, two paths, deletion from `sys.modules`).
   - ⭐ O4: Document it: a module loaded twice on purpose has two of everything.
   - ❌ O5: Refuse moves wherever `runpy`, file loading by `importlib`, or `sys.modules` deletion occurs: refuses every plugin loader.
-- Extract Method refuses every selection in a workspace that spells `__builtins__`, since a function keeps the builtins of its `def` time.
+- Extract Method refuses every selection in a workspace whose code spells `__builtins__`, since a function keeps the builtins of its `def` time.
   - ⭐ O6: Keep it: the word is rare, and nothing narrower is proven.
   - ❌ O7: Refuse only where the module binds it: other ways to set it need their own search.
   - ❌ O8: Document it: the program would run with builtins that its author replaced on purpose, as a sandbox does.
@@ -114,16 +114,19 @@ Delete suppressions a few kinds at a time; unneeded ones are not reported.
 General:
 
 - The checks of 2026-12-30 are broad on purpose, and refuse:
-  - Extract Method: every selection where the workspace spells `__builtins__`.
+  - Extract Method: every selection where code of the workspace spells `__builtins__`.
   - Extractions and moves: every call of `namedtuple`, `Enum`, `TypeVar` and relatives.
   - `createTarget`: every workspace that lists files.
   - Rename: a local that an annotation names under the future import, even in a function, where nothing reads it.
   - Extract IIFE: every module variable that any annotation or type string names.
 - One unparsable (Python 2) file stops every refactoring (`file-not-parseable`); only Remove Unused Import has `--exclude`.
   This refuses all of this repo under Python 3.13, for the t-string in `tests/cases/change-comment/refusals/in-a-t-string/input/main.py`.
-- Adding or renaming a module-level name is refused for every name of a module where any file mentions `__path__` (as plugin loaders using `pkgutil.iter_modules` do), and for a name that a data file of the package starts with (`rates.txt`).
+- Adding or renaming a module-level name is refused for every name of a module where any code uses `__path__` (as plugin loaders using `pkgutil.iter_modules` do), and for a name that a data file of the package starts with (`rates.txt`).
   Distinguish reads of `__path__` from changes, and modules from data files.
-  On this repo, which mentions `__path__`, Extract Method refuses every new name (`function-name-taken`).
+  On this repo, whose test cases change `__path__`, Extract Method refuses every new name (`function-name-taken`).
+- Two checks still count a word in a comment or docstring, since that can say how the program runs: `unittest` in Remove Unused Import, and `logging` in `computed_format_strings.py`.
+- Some analyses skip a file whose text lacks a word, such as `"__all__" not in file.text` in `visible_outside.py`, which misses a name spelled with escapes or other Unicode characters.
+  Ask `words_of_code` there too.
 - A workspace with `__main__.py` is refused as part of a project when a repository file outside it says `import __main__`.
 - An import by a name that means nothing from the root (`from shop import Order` for `backend/shop.py`) is refused where it would change; follow it when only one file and no installed module has the name.
 - Refuse cleanly when the repo uses a language version the analyzer cannot parse, or lacks a needed build tool.

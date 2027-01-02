@@ -56,10 +56,26 @@ def test_harmless_modules_do_not_give_reflective_functions():
     assert given == []
 
 
-def _descriptions(text):
+def _descriptions(text, **options):
     workspace = Workspace.from_texts("/project", {"main.py": text})
     context = AnalyzedWorkspace(workspace, analyze_workspace(workspace))
-    return [description for _, description, _ in find_reflection(context)]
+    return [description for _, description, _ in find_reflection(context, **options)]
+
+
+@pytest.mark.parametrize(
+    ("code", "gives_a_hinted_class"),
+    [
+        ("order.type  # not dataclasses.fields", False),
+        ("import dataclasses\ndataclasses.fields(x)[0].type", True),
+    ],
+)
+def test_type_of_a_field_matters_only_where_code_lists_fields(
+    code, gives_a_hinted_class
+):
+    found = _descriptions(code, trusts_type_hints=True)
+    assert any("a class that a type hint names" in d for d in found) == (
+        gives_a_hinted_class
+    )
 
 
 @pytest.mark.parametrize(
@@ -125,6 +141,11 @@ def _descriptions(text):
         ("mock.patch('time.sleep'), mock.patch('builtins.open')", []),
         ("mock.patch('main.show'), mock.patch.object(order, 'total')", []),
         ("client.patch(url, x)", []),
+        ("client.patch(url)  # no mock", []),
+        (
+            "import mock\nclient.patch(url)",
+            ["a use of patch with a name that is not a literal"],
+        ),
         ("import types\nisinstance(x, types.MethodType)", []),
         ("import types\nisinstance(x, (str, types.MethodType))", []),
         ("import types\ntypes.MethodType(f, x)", ["the use of types.MethodType"]),

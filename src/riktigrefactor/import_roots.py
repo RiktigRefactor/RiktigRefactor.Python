@@ -18,6 +18,7 @@ from riktigrefactor.source_files import (
     parts_of,
     without_suffix,
 )
+from riktigrefactor.spelled_names import words_of_code_in
 from riktigrefactor.standard_library import STANDARD_LIBRARY_MODULES
 from riktigrefactor.standard_modules import MODULES_FOUND_BEFORE_ANY_FILE
 from riktigrefactor.workspace import SourceFile, Workspace
@@ -184,7 +185,7 @@ def _names_of(file: SourceFile) -> set[str]:
 
 
 def may_be_a_script(workspace: Workspace, file: SourceFile) -> bool:
-    if _only_runs_in_a_package(file):
+    if _only_runs_in_a_package(workspace, file):
         return False
     if without_suffix(file.path).rpartition("/")[2] in ("main", "__main__"):
         return True
@@ -199,9 +200,9 @@ def may_be_a_script(workspace: Workspace, file: SourceFile) -> bool:
     )
 
 
-def _only_runs_in_a_package(file: SourceFile) -> bool:
+def _only_runs_in_a_package(workspace: Workspace, file: SourceFile) -> bool:
     """A relative import directly in the module raises ImportError in a script, unless the script sets `__package__`."""
-    return "__package__" not in file.text and any(
+    return "__package__" not in words_of_code_in(workspace, file) and any(
         isinstance(statement, ast.ImportFrom) and statement.level > 0
         for statement in file.tree.body
     )

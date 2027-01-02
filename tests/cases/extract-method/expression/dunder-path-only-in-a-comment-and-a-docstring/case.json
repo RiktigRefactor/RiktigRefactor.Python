@@ -1,0 +1,9 @@
+{
+  "options": {
+    "newName": "doubled"
+  },
+  "spec": [
+    "Python §5.4.2 Submodules"
+  ],
+  "minimumPythonVersion": "3.6"
+}

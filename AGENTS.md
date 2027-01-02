@@ -32,6 +32,8 @@ Module docstrings say what each module does.
   A test of what users get has the marker `projects_name_their_python`, or a `riktig.toml` when it starts a process.
 - Only `name_meanings.py` decides what a name or dotted path is; never follow an import or path to a module, function, or class any other way.
   Ask its `uses_of` for uses of a Python function that makes a change unsafe, such as `getattr`; never match the spelling.
+- Never search the text of a file to learn whether the program uses a name: comments and docstrings then count, and escapes do not.
+  Ask `words_of_code` (`spelled_names.py`).
 - A refactoring that adds, deletes, moves, or re-signs a global or method asks `members_with_a_role.py`, or refuses such names itself.
   One that moves code to another function or module asks `callers_module.py`; to another module, or adds a global, also `names_set_from_outside.py`.
   One that renames, removes, moves, or re-signs a declaration reports `visible-outside-workspace`.
