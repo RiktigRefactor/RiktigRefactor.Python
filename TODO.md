@@ -176,10 +176,7 @@ Move Static Member:
 
 Extract Method:
 
-- False refusals (`dynamic-scope-access`) on this repo:
-  - "calls `enum.Enum`" for a selection that calls only `ast.walk`: `class X(enum.Enum)` counts as storing `Enum`, and "walk" is in some string (`suspect_calls.py`).
-    Likely fix: a base class is not a stored value.
-  - "`vars` is used in `attribute_reads.py`": cause unknown.
+- False refusal (`dynamic-scope-access`) on this repo: "`vars` is used in `attribute_reads.py`"; cause unknown.
 - Takes `class _:` for one that mangles private names, an async generator expression for `await`, a class inside the selection whose method calls `super()` for a class cell, and `global G` assigned inside the selection for a global write.
 - Refuses a nested `def` capturing a parameter that never changes (`declaration-escapes`), though the lambda form is accepted.
 - Takes a variable assigned under `if 1:` or before `break` in `while True:` for possibly unbound.

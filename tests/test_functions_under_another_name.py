@@ -1741,6 +1741,29 @@ HARMLESS = {
         {"type": "int"},
         since=(3, 7),
     ),
+    "a function of Python in an extracted method, where a class is an Enum": Program(
+        "extract-method",
+        {
+            "kinds.py": """\
+                import enum
+                class Kind(enum.Enum):
+                    A = 1
+                NAME = Kind.A.name
+                """,
+            "main.py": """\
+                import ast
+                from kinds import NAME
+                WORDS = ["walk"]
+                def count(tree):
+                    # [
+                    found = list(ast.walk(tree))
+                    # ]
+                    return len(found)
+                print(count(ast.parse("1")), WORDS, NAME)
+                """
+        },
+        {"newName": "nodes_of"},
+    ),
 }
 
 

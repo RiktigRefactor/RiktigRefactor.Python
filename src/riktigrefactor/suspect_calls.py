@@ -16,8 +16,20 @@ from riktigrefactor.semantics import (
     Symbol,
     SymbolKind,
 )
-from riktigrefactor.uses_of_paths import SuspectPaths, Use
+from riktigrefactor.strings_as_types import is_in_a_type_hint
+from riktigrefactor.uses_of_paths import (
+    BUILTINS_THAT_KEEP_NO_ARGUMENT,
+    SuspectPaths,
+    Use,
+)
 from riktigrefactor.workspace import SourceFile
+
+_BUILTINS_THAT_ONLY_LOOK = BUILTINS_THAT_KEEP_NO_ARGUMENT | {
+    "builtins.callable",
+    "builtins.issubclass",
+    "builtins.len",
+}
+"""They do not call an argument, and nothing that they give has it."""
 
 
 def uses_at(
@@ -60,6 +72,46 @@ def is_stored(use: Use) -> bool:
     )
 
 
+def _may_be_stored(context: AnalyzedWorkspace, use: Use) -> bool:
+    """Not a base class, a type hint, or an operand of `in` or `==`."""
+    if not is_stored(use) or not isinstance(use.node, ast.expr):
+        return is_stored(use)
+    parent = context.parents.of(use.file, use.node)
+    if isinstance(parent, ast.ClassDef) and use.node in parent.bases:
+        return False
+    return not (
+        _is_given_only_to_look_at(context, use.file, use.node)
+        or is_in_a_type_hint(context, use.file, use.node)
+        or is_only_compared(context, use.file, use.node)
+    )
+
+
+def _is_given_only_to_look_at(
+    context: AnalyzedWorkspace, file: SourceFile, node: ast.expr
+) -> bool:
+    """`isinstance(x, Enum)`, also in a tuple."""
+    child: ast.AST = node
+    parent = context.parents.of(file, node)
+    while isinstance(parent, ast.Tuple):
+        child, parent = parent, context.parents.of(file, parent)
+    return (
+        isinstance(parent, ast.Call)
+        and child is not parent.func
+        and _only_looks_at_its_arguments(context, file, parent)
+    )
+
+
+def _only_looks_at_its_arguments(
+    context: AnalyzedWorkspace, file: SourceFile, call: ast.Call
+) -> bool:
+    called = context.bindings.meanings.of_expression(file, call.func).certain
+    return (
+        called is not None
+        and called.kind is SymbolKind.BUILTIN
+        and f"builtins.{called.name}" in _BUILTINS_THAT_ONLY_LOOK
+    )
+
+
 def stored_suspect_that_it_may_call(
     context: AnalyzedWorkspace, file: SourceFile, call: ast.Call, suspects: SuspectPaths
 ) -> Use | None:
@@ -68,8 +120,7 @@ def stored_suspect_that_it_may_call(
         (
             use
             for use in context.bindings.meanings.uses_of(suspects)
-            if is_stored(use)
-            and not is_only_compared(context, use.file, use.node)
+            if _may_be_stored(context, use)
             and _may_call_what_holds(context, file, call.func, use)
         ),
         None,
