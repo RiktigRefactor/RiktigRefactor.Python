@@ -1,0 +1,10 @@
+{
+  "minimumPythonVersion": "3.13",
+  "refuse": "dynamic-access-possible",
+  "naiveShouldFail": true,
+  "spec": [
+    "Python §7.2 Assignment statements",
+    "Python §4.2.6 Interaction with dynamic features"
+  ],
+  "notes": "Since Python 3.13 (PEP 667), writing a frame's f_locals assigns the function's local."
+}

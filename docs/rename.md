@@ -50,6 +50,7 @@ Otherwise it is refused; `allowStarImportAccess` lifts this, except for an `__al
 
 Renaming a variable is refused when the workspace uses something that reads variables by name, such as `f_locals`, `__closure__`, or `inspect.getargvalues` ([list](../src/riktigrefactor/frames_of_python.py)).
 What only gives a frame, such as `sys._getframe`, does not count.
+For a local variable or parameter, neither does code that only asks `f_locals` for other names that it spells, as in `frame.f_locals["self"]` or `"self" in frame.f_locals`.
 
 ## Names in strings
 

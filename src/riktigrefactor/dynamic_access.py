@@ -185,7 +185,16 @@ def find_dynamic_access(
                 f"a use of {use.description} in {use.file.path}",
                 use.location,
             )
+    names_of_locals = (
+        {symbol.name for symbol in symbols} | spellings
+        if symbols and all(map(_is_of_a_function, symbols)) and not also_when_only_seen
+        else None
+    )
     for file, node, attribute in _frame_introspections(context, bool(global_symbols)):
+        if names_of_locals is not None and _reads_only_other_locals(
+            context, file, node, names_of_locals
+        ):
+            continue
         if (
             not also_when_only_seen and attribute in _FRAME_ATTRIBUTES_REACHING_GLOBALS
         ) and _uses_no_member_named(context, file, node, spellings):
@@ -202,6 +211,10 @@ def find_dynamic_access(
     if any(symbol.kind is not SymbolKind.ATTRIBUTE for symbol in symbols):
         find_frames = uses_of_frames if also_when_only_seen else reads_of_variables
         for file, node, written in find_frames(context):
+            if names_of_locals is not None and _reads_only_other_locals(
+                context, file, node, names_of_locals
+            ):
+                continue
             description = f"{written} in {file.path}, which can read the variables of a frame or of a closure,"
             yield DynamicAccess.FRAMES, description, file.location_of_node(node)
     if global_symbols:
@@ -403,6 +416,67 @@ def _no_code_looks_for(context: AnalyzedWorkspace, names: set[str]) -> bool:
             for name in names
         )
     return context.cache[key]
+
+
+def _reads_only_other_locals(
+    context: AnalyzedWorkspace, file: SourceFile, node: ast.AST, names: set[str]
+) -> bool:
+    """`frame.f_locals["self"]`, also through a variable that holds only `frame.f_locals`, where no name is `self`.
+    It may give a module, whose globals other code then reads, so this is no answer for a global.
+    """
+    if not (isinstance(node, ast.Attribute) and node.attr == "f_locals"):
+        return False
+    if any(name.startswith("__") for name in names):
+        return False  # `f_locals` has a private name with that of its class
+    if _reads_one_other_member(context, file, node, names):
+        return True
+    assignment = context.parents.of(file, node)
+    if not (
+        isinstance(assignment, ast.Assign)
+        and len(assignment.targets) == 1
+        and isinstance(assignment.targets[0], ast.Name)
+    ):
+        return False
+    variables = context.bindings.module_of_file(file.path).occurrences_of_node(
+        assignment.targets[0]
+    )
+    if len(variables) != 1 or not _is_of_a_function(variables[0].symbol):
+        return False
+    variable = variables[0].symbol
+    return not any(
+        _dynamic_builtin_may_use(context, name, use, [variable])
+        for name, use in uses_of_dynamic_builtins(context)
+    ) and all(
+        occurrence is variables[0]
+        or (
+            occurrence.role is OccurrenceRole.READ
+            and _reads_one_other_member(context, file, occurrence.node, names)
+        )
+        for occurrence in context.bindings.occurrences
+        if variable in (occurrence.symbol, *occurrence.alternatives)
+    )
+
+
+def _reads_one_other_member(
+    context: AnalyzedWorkspace, file: SourceFile, namespace: ast.AST, names: set[str]
+) -> bool:
+    """Not `frame.f_locals["price"] = 2`, which changes a variable that the refactoring may take for unchanged."""
+    parent = context.parents.of(file, namespace)
+    if isinstance(parent, ast.Subscript):
+        reads_one = parent.value is namespace and isinstance(parent.ctx, ast.Load)
+    elif isinstance(parent, ast.Attribute):
+        reads_one = parent.attr == "get"
+    else:
+        reads_one = isinstance(parent, ast.Compare)
+    return reads_one and _uses_no_member_named(context, file, namespace, names)
+
+
+def _is_of_a_function(symbol: Symbol) -> bool:
+    return (
+        symbol.kind is SymbolKind.BINDING
+        and bool(symbol.scope)
+        and symbol.scope[-1].kind is ScopeKind.FUNCTION
+    )
 
 
 def _is_another_name(node: ast.AST, names: set[str]) -> bool:

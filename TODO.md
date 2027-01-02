@@ -137,6 +137,9 @@ General:
   Refactorings that move, remove, or re-sign definitions leave stubs outdated without a warning.
 - Refactorings that must find every call (Reorder Parameters, Replace Parameter with Value) refuse most functions of projects with one computed `globals()`, `exec`, `sys.modules` or `f_globals` (toolz, boltons, flask), or a doctest naming the function.
   Measure acceptance with valid orders (no parameter without a default after one with).
+- One `exec` or `vars` that the program holds as a value, as in `TABLE = {builtins: 1}`, refuses every local variable of the project (toolz).
+  Counting it only for functions that may run a stored function accepted none of 140 places in toolz, since most functions there call or pass on a parameter.
+- `f_locals` that a function of the workspace gets as an argument refuses every local variable (boltons).
 - Performance benchmark (`perf/`): add the 100k project.
   Rename refuses a much-used module-level name in every project of 15,000 lines or more tried: `dynamic-access-possible` for `from m import *`, `inspect.getmembers`, `exec` and `getattr` anywhere, even only in tests; `binding-would-change` for class bodies with an unknown metaclass, and the builtin check.
   Pendulum is the 10k project.
